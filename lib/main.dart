@@ -264,7 +264,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               style: TextStyle(fontSize: 24, color: p.subText, fontFeatures: kTabular),
             )),
             const SizedBox(height: 6),
-            _scrollLine(AnimatedDefaultTextStyle(
+            _fitOrScroll(len, AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               style: TextStyle(
@@ -296,6 +296,11 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       ),
     );
   }
+
+  // Short/medium lines shrink to fit; very long ones scroll horizontally.
+  Widget _fitOrScroll(int len, Widget child) => len <= 22
+      ? FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: child)
+      : _scrollLine(child);
 
   Widget _scrollLine(Widget child) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,

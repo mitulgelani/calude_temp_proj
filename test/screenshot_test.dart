@@ -17,6 +17,8 @@ Future<void> _loadFont(String family, List<String> paths) async {
 }
 
 Future<void> _setUp(WidgetTester tester, {required bool dark}) async {
+  // Tests draw hard shadows by default; render real soft shadows for the store.
+  debugDisableShadows = false;
   tester.view.physicalSize = const Size(1080, 2160);
   tester.view.devicePixelRatio = 3;
   tester.view.padding = const FakeViewPadding(top: 72, bottom: 48);
@@ -35,9 +37,6 @@ Future<void> _press(WidgetTester tester, String keys) async {
 }
 
 Future<void> _shot(WidgetTester tester, String name) async {
-  // Tests draw hard shadows by default; render real soft shadows for the store.
-  debugDisableShadows = false;
-  await tester.pump();
   await expectLater(find.byType(CalculatorApp), matchesGoldenFile('screenshots/$name.png'));
   debugDisableShadows = true;
 }

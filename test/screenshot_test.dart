@@ -17,7 +17,7 @@ Future<void> _loadFont(String family, List<String> paths) async {
 }
 
 Future<void> _setUp(WidgetTester tester, {required bool dark}) async {
-  tester.view.physicalSize = const Size(1080, 1920);
+  tester.view.physicalSize = const Size(1080, 2160);
   tester.view.devicePixelRatio = 3;
   tester.view.padding = const FakeViewPadding(top: 72, bottom: 48);
   tester.platformDispatcher.platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
@@ -34,8 +34,13 @@ Future<void> _press(WidgetTester tester, String keys) async {
   }
 }
 
-Future<void> _shot(String name) =>
-    expectLater(find.byType(CalculatorApp), matchesGoldenFile('screenshots/$name.png'));
+Future<void> _shot(WidgetTester tester, String name) async {
+  // Tests draw hard shadows by default; render real soft shadows for the store.
+  debugDisableShadows = false;
+  await tester.pump();
+  await expectLater(find.byType(CalculatorApp), matchesGoldenFile('screenshots/$name.png'));
+  debugDisableShadows = true;
+}
 
 void main() {
   setUpAll(() async {
@@ -52,19 +57,19 @@ void main() {
   testWidgets('01 live result (dark)', (tester) async {
     await _setUp(tester, dark: true);
     await _press(tester, '1250+30%');
-    await _shot('01_live_result_dark');
+    await _shot(tester, '01_live_result_dark');
   });
 
   testWidgets('02 answer (dark)', (tester) async {
     await _setUp(tester, dark: true);
     await _press(tester, '84.5×12=');
-    await _shot('02_answer_dark');
+    await _shot(tester, '02_answer_dark');
   });
 
   testWidgets('03 light theme', (tester) async {
     await _setUp(tester, dark: false);
     await _press(tester, '2400÷8+75');
-    await _shot('03_light');
+    await _shot(tester, '03_light');
   });
 
   testWidgets('04 history (dark)', (tester) async {
@@ -75,6 +80,6 @@ void main() {
     await _press(tester, '0.1+0.2=');
     await tester.tap(find.byTooltip('History'));
     await tester.pumpAndSettle();
-    await _shot('04_history_dark');
+    await _shot(tester, '04_history_dark');
   });
 }

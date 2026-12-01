@@ -268,6 +268,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               style: TextStyle(
+                fontFamily: 'Roboto',
                 fontSize: size,
                 fontWeight: FontWeight.w300,
                 letterSpacing: hasError ? 0 : -1.5,

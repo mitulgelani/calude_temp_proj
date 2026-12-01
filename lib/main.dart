@@ -218,7 +218,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     final size = hasError
         ? 40.0
         : len <= 7
-            ? 84.0
+            ? 80.0
             : len <= 10
                 ? 68.0
                 : len <= 14
@@ -247,8 +247,14 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       },
       child: Padding(
         padding: const EdgeInsets.fromLTRB(28, 0, 28, 8),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
+        // Bottom-anchored and clipped, so short screens never overflow.
+        child: SingleChildScrollView(
+          reverse: true,
+          physics: const NeverScrollableScrollPhysics(),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             _scrollLine(Text(
@@ -283,6 +289,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               )),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );

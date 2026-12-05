@@ -1,0 +1,6 @@
+12-05 16:07:30.183  2582  2582 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:07:30.191  2582  2582 I AndroidRuntime: Using default boot image
+12-05 16:07:30.191  2582  2582 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:07:30.449  2582  2582 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 16:07:30.698  2582  2582 I AndroidRuntime: VM exiting with result code 0.
+12-05 16:07:32.152  2646  2877 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).

@@ -15,6 +15,9 @@ const kAppVersion = '2.7.0';
 const _kAuthor = 'InlitX';
 const _kAuthorUrl = 'https://github.com/InlitX';
 const _kRepoUrl = 'https://github.com/InlitX/GymMane';
+// GPL-3.0 §7(b) attribution, kept verbatim as required by ADDITIONAL_TERMS.md.
+const _kAttribution = 'Based on GymMane by InlitX';
+const _kOriginalLabel = 'Original project';
 const _kForkUrl = 'https://github.com/mitulgelani/calude_temp_proj/tree/liftforge';
 const _kKofiUrl = 'https://ko-fi.com/inlitx';
 
@@ -132,7 +135,7 @@ class AboutScreen extends StatelessWidget {
                     style: AppTheme.f(33, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.5)),
                 const SizedBox(height: 4),
                 // GPL-3.0 §7(b) attribution required by ADDITIONAL_TERMS.md.
-                Text('Based on GymMane by InlitX',
+                Text(_kAttribution,
                     style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.textSecondary)),
                 const SizedBox(height: 10),
                 Container(
@@ -203,7 +206,7 @@ class AboutScreen extends StatelessWidget {
     final rows = <(IconData, String, String, String, Color?)>[
       (PhosphorIconsFill.heart, t.madeWithLoveBy, _kAuthor, _kAuthorUrl, gc.accent),
       (PhosphorIconsRegular.githubLogo, t.sourceCode, 'mitulgelani/calude_temp_proj', _kForkUrl, null),
-      (PhosphorIconsRegular.githubLogo, 'Original project', 'InlitX/GymMane', _kRepoUrl, null),
+      (PhosphorIconsRegular.githubLogo, _kOriginalLabel, 'InlitX/GymMane', _kRepoUrl, null),
       (PhosphorIconsRegular.coffee, t.buyCoffee, 'ko-fi.com/inlitx', _kKofiUrl, null),
     ];
     return Container(

@@ -77,7 +77,6 @@ class _SettingsPanelState extends State<_SettingsPanel> {
                   Well(
                     padding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
                     child: Column(children: [
-                      _row('Colour symbols', p.symbols, (v) => p.setFlag('symbols', v)),
                       _row('Full effects', p.highQuality, (v) => p.setFlag('hq', v)),
                     ]),
                   ),

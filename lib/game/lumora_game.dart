@@ -713,9 +713,8 @@ class LumoraGame extends FlameGame {
   /// "?" on mystery layers and optional colour-blind glyphs (upright vials only).
   void _drawOverlays(Canvas canvas, VialView v) {
     var base = 0.0;
-    final symbols = Progress.instance.symbols;
     for (final s in v.segs) {
-      if (s.hidden || symbols) {
+      if (s.hidden) {
         for (var u = 0; u < s.amount.round(); u++) {
           final yMid = geom.b.dy - geom.heightOf(base + u + 0.5);
           final tp = s.hidden

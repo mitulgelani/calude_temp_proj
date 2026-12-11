@@ -62,6 +62,7 @@ jobs:
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/lumora-${{ github.run_number }}.apk
           cp build/app/outputs/bundle/release/app-release.aab dist/lumora-${{ github.run_number }}.aab
+          (cd build/web && zip -qr ../../dist/lumora-web-${{ github.run_number }}.zip .)
 
       - uses: actions/upload-artifact@v4
         with:

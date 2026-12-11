@@ -336,33 +336,30 @@ class _Tool extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Stack(clipBehavior: Clip.none, children: [
         GlassButton(onTap: onTap, radius: 18, padding: const EdgeInsets.all(13), child: Icon(icon, size: 26)),
-        if (badge != null)
+        if (badge != null || cost != null)
           Positioned(
-            right: -5,
-            top: -5,
+            right: -6,
+            top: -6,
             child: Container(
               constraints: const BoxConstraints(minWidth: 20),
               height: 20,
-              padding: const EdgeInsets.symmetric(horizontal: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               alignment: Alignment.center,
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), boxShadow: const [
                 BoxShadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 2)),
               ]),
-              child: Text(badge!, style: label(11.5, color: kInk, weight: FontWeight.w900)),
+              child: badge != null
+                  ? Text(badge!, style: label(11.5, color: kInk, weight: FontWeight.w900))
+                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                      const GemIcon(size: 11),
+                      const SizedBox(width: 2),
+                      Text('$cost', style: label(11.5, color: kInk, weight: FontWeight.w900)),
+                    ]),
             ),
           ),
       ]),
       const SizedBox(height: 5),
-      SizedBox(
-        height: 17,
-        child: cost == null
-            ? Text(text, style: label(12.5, color: on ? kTextDim : kTextFaint, weight: FontWeight.w800))
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                const GemIcon(size: 13),
-                const SizedBox(width: 3),
-                Text('$cost', style: label(12.5, color: on ? Colors.white : kTextFaint, weight: FontWeight.w900)),
-              ]),
-      ),
+      Text(text, style: label(12.5, color: on ? kTextDim : kTextFaint, weight: FontWeight.w800)),
     ]);
   }
 }

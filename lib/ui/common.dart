@@ -432,7 +432,7 @@ class _HeroPainter extends CustomPainter {
       final h4 = g.h4;
 
       // soft contact shadow on the "floor" (shrinks as the vial bobs up)
-      final floorY = size.height / 2 + vh / 2 + 14;
+      final floorY = size.height / 2 + vh * 0.47;
       final k = 1.0 - (bob + lift).abs() / (vh * 0.2);
       final sr = Rect.fromCenter(center: Offset(x + vw / 2, floorY), width: vw * 1.05 * k, height: vw * 0.26 * k);
       canvas.drawOval(sr, Paint()

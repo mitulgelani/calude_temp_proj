@@ -7,12 +7,12 @@
 **Privacy policy URL:** `<your Vercel URL>/privacy.html`
 
 ## Short description (80)
-Sort glowing elixirs in crystal vials. 400 calm, clever levels. No timers.
+Sort candy-bright colours in glossy glass. 400 calm, clever levels. No timers.
 
 ## Full description
 Pour light. Find calm.
 
-Lumora is a liquid-sort puzzle reimagined as a premium experience. Every vial is cut crystal, every elixir glows from within, and the liquid always settles level, even mid-pour, just like the real thing.
+Lumora is a liquid-sort puzzle reimagined as a premium experience. Every vial is soft, glossy glass, every world has its own living colour gradient, and the liquid always settles level, even mid-pour, just like the real thing.
 
 HOW TO PLAY
 • Tap a vial, then tap another to pour.
@@ -24,7 +24,7 @@ WHAT MAKES IT DIFFERENT
 • A gentle difficulty curve with a HARD level every tenth stage.
 • Mystery ink: hidden layers reveal their colour only when they reach the top.
 • Physically correct pours: liquid stays level with gravity as the glass tips.
-• An original ambient score and crystal sound design, generated live.
+• An original ambient score and glassy sound design, generated live.
 • Colour-symbol mode for colour-blind players.
 • Undo, hints and an extra vial when you need them. No timers, no pressure.
 • Works offline. No account. No tracking.

@@ -9,14 +9,14 @@ Built by Mitul Gelani.
 
 | Technique | Where |
 |---|---|
-| **Analytic crystal vial** in one fragment shader per vial: SDF tube + hemispherical base, glass thickness band, Fresnel rim, two-lobe specular streaks, perspective rim ellipse, interior back-wall seen through the mouth | `shaders/vial.frag` |
+| **Analytic soft-glass vial** in one fragment shader per vial: SDF tube + hemispherical base, frosted glass with Fresnel edges, crisp outline and rim ellipse, layered glass highlights, glossy candy liquid with sheen and gloss line | `shaders/vial.frag` |
 | **Gravity-correct liquid**: the CPU solves, per layer, the surface offset that conserves each liquid's area at the current tilt (polygon clip + bisection), so layers stay level while the glass rotates during a pour. The shader only compares `dot(p - B, up)` against four offsets | `lib/game/vial_geom.dart`, `shaders/vial.frag` |
 | **Pour choreography**: the tilt angle is solved from the same geometry (the exact angle where liquid reaches the lip), and the vial is positioned so that its rotated lip sits over the target mouth | `LumoraGame._startPour`, `VialGeom.spillAngle` |
 | **Meniscus + curved interfaces**: a slightly-from-above camera makes each interface an ellipse; the front arc offsets the layer test by `ell * nz` | `shaders/vial.frag` |
 | **Slosh**: a damped spring driven by the glass's own acceleration tilts the free surface | `LumoraGame.update` |
 | **Liquid shading**: Beer–Lambert-style core/edge falloff, subsurface rim glow, layer seams, gloss strip, animated bubbles, "mystery ink" with drifting sparkles | `shaders/vial.frag` |
-| **Gem stopper** that drops in when a vial is completed (faceted, tinted by the liquid, gold collar) | `shaders/vial.frag` |
-| **Living backdrop**: aurora curtains, fbm nebula, god rays, bokeh, twinkling stars, vignette, filmic curve and dither against banding. Chapter palettes are uniforms | `shaders/background.frag` |
+| **Jelly cap** that drops in when a vial is completed (tinted by the liquid, glossy) plus a light sweep across finished vials | `shaders/vial.frag` |
+| **Living backdrop**: animated mesh gradient (four drifting colour fields blended in linear light, domain-warped), soft key-light bloom, out-of-focus bubbles, film grain against banding. Each world's palette is a uniform | `shaders/background.frag` |
 | **Reflections** on glass shelves: the same vial shader drawn through a mirrored transform with a reflection fade | `LumoraGame.render` |
 | **One-draw particles**: a single glow sprite built at start-up; all sparks, droplets, motes and back-lights go through one `drawAtlas` call with additive blending | `lib/game/fx.dart` |
 | **Adaptive quality**: sustained slow frames switch the backdrop to its cheap path | `LumoraGame.update` |

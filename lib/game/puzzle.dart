@@ -119,6 +119,14 @@ class Puzzle {
         v.last.hidden = false;
         out.add(i);
       }
+      // a full vial of one true colour is sorted, even if mystery ink sits under the top:
+      // reveal it so the vial seals (otherwise the level could never be won)
+      if (v.length == cap && v.every((u) => u.color == v.first.color) && v.any((u) => u.hidden)) {
+        for (final u in v) {
+          u.hidden = false;
+        }
+        if (!out.contains(i)) out.add(i);
+      }
     }
     return out;
   }

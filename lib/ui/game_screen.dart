@@ -261,14 +261,14 @@ class _GameScreenState extends State<GameScreen> {
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               _Tool(
                 icon: Icons.undo_rounded,
-                label: 'Undo',
+                text: 'Undo',
                 badge: undosLeft > 0 ? '$undosLeft' : null,
                 cost: undosLeft > 0 ? null : kUndoCost,
                 onTap: game.canUndo ? _undo : null,
               ),
-              _Tool(icon: Icons.refresh_rounded, label: 'Restart', onTap: _restart),
-              _Tool(icon: Icons.lightbulb_rounded, label: 'Hint', cost: kHintCost, onTap: _hint),
-              _Tool(icon: Icons.add_rounded, label: 'Vial', cost: game.usedExtra ? null : kVialCost, onTap: game.usedExtra ? null : _addVial),
+              _Tool(icon: Icons.refresh_rounded, text: 'Restart', onTap: _restart),
+              _Tool(icon: Icons.lightbulb_rounded, text: 'Hint', cost: kHintCost, onTap: _hint),
+              _Tool(icon: Icons.add_rounded, text: 'Vial', cost: game.usedExtra ? null : kVialCost, onTap: game.usedExtra ? null : _addVial),
             ]),
           ),
         ),
@@ -325,11 +325,11 @@ class _GameScreenState extends State<GameScreen> {
 
 class _Tool extends StatelessWidget {
   final IconData icon;
-  final String label;
+  final String text;
   final String? badge;
   final int? cost;
   final VoidCallback? onTap;
-  const _Tool({required this.icon, required this.label, this.badge, this.cost, this.onTap});
+  const _Tool({required this.icon, required this.text, this.badge, this.cost, this.onTap});
   @override
   Widget build(BuildContext context) {
     final on = onTap != null;
@@ -356,7 +356,7 @@ class _Tool extends StatelessWidget {
       SizedBox(
         height: 17,
         child: cost == null
-            ? Text(this.label, style: label(12.5, color: on ? kTextDim : kTextFaint, weight: FontWeight.w800))
+            ? Text(text, style: label(12.5, color: on ? kTextDim : kTextFaint, weight: FontWeight.w800))
             : Row(mainAxisSize: MainAxisSize.min, children: [
                 const GemIcon(size: 13),
                 const SizedBox(width: 3),

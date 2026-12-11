@@ -40,6 +40,15 @@ void main() {
     expect(p.vials[0].last.hidden, isFalse);
   });
 
+  test('a full vial of one colour seals even with mystery ink at the bottom', () {
+    final p = Puzzle.fromStrings(['Aaa', 'a', '', '']);
+    expect(p.canPour(1, 0), isTrue);
+    final r = p.pour(1, 0);
+    expect(r.revealed.contains(0), isTrue);
+    expect(p.isSealed(0), isTrue);
+    expect(p.isSolved, isTrue);
+  });
+
   test('every level has 4 of each colour', () {
     for (final l in _levels()) {
       final counts = <String, int>{};

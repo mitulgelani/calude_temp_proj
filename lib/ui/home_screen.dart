@@ -18,13 +18,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
-  late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..forward();
-  late final AnimationController _shimmer = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+  late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
+  late final AnimationController _bob = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
 
   @override
   void dispose() {
     _intro.dispose();
-    _shimmer.dispose();
+    _bob.dispose();
     super.dispose();
   }
 
@@ -36,10 +36,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _stagger(double from, Widget child) {
-    final a = CurvedAnimation(parent: _intro, curve: Interval(from, math.min(1.0, from + 0.45), curve: Curves.easeOutCubic));
+    final a = CurvedAnimation(parent: _intro, curve: Interval(from, math.min(1.0, from + 0.5), curve: Curves.easeOutBack));
     return AnimatedBuilder(
       animation: a,
-      builder: (_, c) => Opacity(opacity: a.value, child: Transform.translate(offset: Offset(0, 24 * (1 - a.value)), child: c)),
+      builder: (_, c) => Opacity(
+        opacity: a.value.clamp(0.0, 1.0).toDouble(),
+        child: Transform.translate(offset: Offset(0, 28 * (1 - a.value)), child: c),
+      ),
       child: child,
     );
   }
@@ -47,8 +50,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final ch = chapterFor(_next);
+    final w = MediaQuery.of(context).size.width;
+    final p = Progress.instance;
+    final world = chapterIndexFor(_next) + 1;
     return Scaffold(
-      backgroundColor: kInk,
+      backgroundColor: ch.baseColor,
       body: ShaderBackdrop(
         chapter: ch,
         child: SafeArea(
@@ -56,95 +62,64 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               child: Row(children: [
-                _IconOrb(icon: Icons.tune_rounded, onTap: () => showSettings(context).then((_) => setState(() {}))),
+                IconSquircle(icon: Icons.settings_rounded, onTap: () => showSettings(context).then((_) => setState(() {}))),
                 const Spacer(),
                 const LumensChip(),
               ]),
             ),
-            const SizedBox(height: 18),
-            _stagger(0.0, _Title(shimmer: _shimmer)),
-            const SizedBox(height: 10),
-            _stagger(0.12, Text('LIQUID  ·  LIGHT  ·  SORT', style: label(12, color: kTextDim, spacing: 4))),
-            Expanded(child: _stagger(0.2, const HeroVials())),
-            _stagger(0.35, Column(children: [
-              Text(ch.name.toUpperCase(), style: label(12, color: ch.accentColor, spacing: 4)),
-              const SizedBox(height: 14),
-              GlassButton(
-                primary: true,
-                padding: const EdgeInsets.symmetric(horizontal: 54, vertical: 18),
-                onTap: _play,
+            const SizedBox(height: 26),
+            _stagger(0.0, LumoraLogo(size: math.min(74.0, w * 0.18), bob: _bob)),
+            const SizedBox(height: 12),
+            _stagger(0.1, Text('Sort the colours. Fill the glass.', style: label(15, color: kTextDim, weight: FontWeight.w700))),
+            Expanded(child: _stagger(0.18, const HeroVials())),
+            _stagger(0.3, Column(children: [
+              Pill(
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.play_arrow_rounded, size: 28),
+                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: ch.accentColor)),
                   const SizedBox(width: 8),
-                  Text('LEVEL $_next', style: label(18, color: const Color(0xFF2A1A05), spacing: 3, weight: FontWeight.w800)),
+                  Text('World $world  ·  ${ch.name}'),
                 ]),
               ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: math.min(300.0, w - 64),
+                child: GlassButton(
+                  primary: true,
+                  radius: 26,
+                  padding: const EdgeInsets.symmetric(vertical: 17),
+                  onTap: _play,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.play_arrow_rounded, size: 30),
+                    const SizedBox(width: 6),
+                    Text('Play  ·  Level $_next', style: display(22, weight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
               const SizedBox(height: 14),
-              GlassButton(
-                onTap: () => Navigator.of(context).push(fadeRoute(const LevelsScreen())).then((_) => setState(() {})),
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 13),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.auto_awesome_mosaic_rounded, size: 19),
-                  const SizedBox(width: 8),
-                  Text('ALL LEVELS', style: label(13, spacing: 2.5)),
-                  const SizedBox(width: 12),
-                  const Icon(Icons.star_rounded, size: 16, color: kGold),
-                  const SizedBox(width: 3),
-                  Text('${Progress.instance.totalStars}', style: label(13, color: kGold)),
-                ]),
+              SizedBox(
+                width: math.min(300.0, w - 64),
+                child: GlassButton(
+                  onTap: () => Navigator.of(context).push(fadeRoute(const LevelsScreen())).then((_) => setState(() {})),
+                  radius: 22,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.grid_view_rounded, size: 20),
+                    const SizedBox(width: 8),
+                    Text('All levels', style: display(17)),
+                    const SizedBox(width: 14),
+                    const Icon(Icons.star_rounded, size: 20, color: kStar),
+                    const SizedBox(width: 3),
+                    Text('${p.totalStars}', style: display(17, color: kStar)),
+                  ]),
+                ),
               ),
             ])),
-            const SizedBox(height: 26),
-            Text('Built by Mitul Gelani', style: label(11, color: const Color(0x73FFFFFF), spacing: 1.2, weight: FontWeight.w400)),
+            const SizedBox(height: 22),
+            Text('Built by Mitul Gelani', style: label(12, color: kTextFaint, weight: FontWeight.w600)),
             const SizedBox(height: 12),
           ]),
         ),
       ),
     );
   }
-}
-
-class _Title extends StatelessWidget {
-  final Animation<double> shimmer;
-  const _Title({required this.shimmer});
-  @override
-  Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
-    final size = math.min(64.0, w * 0.15);
-    return AnimatedBuilder(
-      animation: shimmer,
-      builder: (_, __) {
-        final t = shimmer.value;
-        return Stack(alignment: Alignment.center, children: [
-          // soft bloom behind the word
-          Text('LUMORA',
-              style: display(size, spacing: size * 0.22, weight: FontWeight.w200, color: kGold.withValues(alpha: 0.55))
-                  .copyWith(shadows: [Shadow(color: kGold.withValues(alpha: 0.9), blurRadius: 28)])),
-          ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (r) => LinearGradient(
-              begin: Alignment(-1.0 + t * 3.0 - 1.0, -0.3),
-              end: Alignment(-0.4 + t * 3.0 - 1.0, 0.3),
-              colors: const [Color(0xFFFFD58A), Color(0xFFFFFFFF), Color(0xFFFFD58A)],
-              stops: const [0.0, 0.5, 1.0],
-              tileMode: TileMode.clamp,
-            ).createShader(r),
-            child: Text('LUMORA', style: display(size, spacing: size * 0.22, weight: FontWeight.w200)),
-          ),
-        ]);
-      },
-    );
-  }
-}
-
-class _IconOrb extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  const _IconOrb({required this.icon, required this.onTap});
-  @override
-  Widget build(BuildContext context) => GlassButton(
-        onTap: onTap,
-        padding: const EdgeInsets.all(11),
-        child: Icon(icon, size: 22),
-      );
 }

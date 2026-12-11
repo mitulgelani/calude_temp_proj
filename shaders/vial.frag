@@ -1,7 +1,7 @@
 #version 460 core
-// LUMORA — crystal vial + luminous liquid.
-// One draw per vial. Glass, rim, liquid layers, meniscus, bubbles, gem stopper and
-// selection halo are all computed analytically here; no textures.
+// LUMORA — soft-glass vial + glossy candy liquid.
+// One draw per vial. Glass, rim, liquid layers, surface disk, bubbles, jelly cap,
+// completion shimmer and selection glow are all computed analytically; no textures.
 //
 // Coordinates are the vial's local box (0..w, 0..h), y down. For pours the CPU
 // rotates the canvas and passes the world "up" direction in local space, plus
@@ -18,7 +18,7 @@ uniform vec3 uC2;       // 15..17
 uniform vec3 uC3;       // 18..20
 uniform vec4 uHid;      // 21..24 1 = mystery layer
 uniform float uSel;     // 25 selection glow 0..1
-uniform float uSeal;    // 26 stopper 0..1 (vial complete)
+uniform float uSeal;    // 26 cap 0..1 (vial complete)
 uniform float uSlosh;   // 27 signed surface tilt from the slosh spring
 uniform float uFizz;    // 28 bubbles 0..1
 uniform float uAlpha;   // 29 global opacity
@@ -70,10 +70,10 @@ float layerTop(float k) {
   return uD.w;
 }
 vec3 inkColor(vec2 p, float s) {
-  float sw = vnoise(vec2(p.x * 0.07 + uTime * 0.20 + uSeed * 9.0, s * 0.05 - uTime * 0.15));
-  float sp = step(0.985, hash12(floor(vec2(p.x, s - uTime * 6.0) * 0.5)));
-  return mix(vec3(0.07, 0.05, 0.13), vec3(0.30, 0.22, 0.48), sw * sw) + sp * 0.6;
+  float sw = vnoise(vec2(p.x * 0.06 + uTime * 0.18 + uSeed * 9.0, s * 0.045 - uTime * 0.12));
+  return mix(vec3(0.17, 0.14, 0.30), vec3(0.32, 0.27, 0.55), sw);
 }
+float g1(float x, float c, float k) { float d = (x - c) * k; return exp(-d * d); }
 
 void main() {
   vec2 p = FlutterFragCoord().xy;
@@ -86,8 +86,8 @@ void main() {
   float t = 0.08 * bw;
   float yTop = 0.10 * h;
   float yBot = 0.955 * h;
-  float eb = 0.26;          // ellipse ratio for the slightly-from-above view
-  float px = 0.9;
+  float eb = 0.26;
+  float px = 0.85;
 
   // ---------- glass body ----------
   float dCyl = sdTube(p, cx, yTop, yBot - R, R);
@@ -102,15 +102,21 @@ void main() {
 
   float nx = clamp((p.x - cx) / R, -1.0, 1.0);
   float nz = sqrt(max(1.0 - nx * nx, 0.0));
-  float fres = pow(1.0 - nz, 2.4);
+  float fres = pow(1.0 - nz, 2.0);
 
+  // premultiplied accumulation: col is straight colour, alpha coverage
   vec3 col = vec3(0.0);
   float alpha = 0.0;
 
-  // ---------- interior back wall seen through the mouth (depth cue) ----------
-  float mouth = (1.0 - smoothstep(1.0 - 2.0 / R, 1.0, length(vec2((p.x - cx) / (R - t), (p.y - yTop) / ((R - t) * eb)))));
-  col = vec3(0.10, 0.12, 0.22);
-  alpha = mouth * 0.35;
+  // ---------- frosted glass fill (behind the liquid) ----------
+  float fillA = body * (0.10 + 0.22 * fres);
+  col = vec3(1.0);
+  alpha = fillA;
+
+  // back of the mouth: a faint inner rim so the opening reads as round
+  float mouthIn = length(vec2((p.x - cx) / (R - t), (p.y - yTop) / ((R - t) * eb)));
+  float backLip = (1.0 - smoothstep(0.80, 1.0, mouthIn)) * step(p.y, yTop) * smoothstep(0.55, 1.0, mouthIn);
+  alpha = max(alpha, backLip * 0.22);
 
   // ---------- liquid ----------
   vec2 B = vec2(cx, yBot - t);
@@ -121,7 +127,7 @@ void main() {
   float ell = eb * (R - t) * upright;
   float across = dot(p - B, vec2(-up.y, up.x)) / (R - t);
   float topD = uD.w;
-  float surf = topD + uSlosh * across * R * 0.6 + sin(across * 3.0 + uTime * 2.2 + uSeed * 6.0) * 0.5 * upright;
+  float surf = topD + uSlosh * across * R * 0.6 + sin(across * 3.0 + uTime * 2.2 + uSeed * 6.0) * 0.45 * upright;
 
   if (topD > -9999.0) {
     float sFront = s + ell * nz;
@@ -131,22 +137,22 @@ void main() {
     else if (sFront < uD.z) k = 2.0;
     vec3 base = layerColor(k);
     float kBottom = (k < 0.5) ? -999.0 : layerTop(k - 1.0);
-    float kTop = layerTop(k);
-    float inLayer = clamp((sFront - kBottom) / max(kTop - kBottom, 1.0), 0.0, 1.0);
     if (layerHidden(k) > 0.5) base = inkColor(p, s);
 
-    // cylinder lighting: luminous core, deeper edges, glowing rim from scattered light
-    float core = exp(-pow((nx + 0.18) * 1.5, 2.0));
-    vec3 lc = base * (0.34 + 0.78 * core);
-    lc += base * base * 0.55 * pow(1.0 - nz, 3.0);
-    lc *= 0.88 + 0.20 * inLayer;
-    lc += base * 0.10 * sin(s * 0.06 - uTime * 1.3 + nx * 2.0);
-    lc += vec3(1.0) * 0.22 * exp(-pow((nx + 0.52) * 9.0, 2.0));
+    // glossy cylinder: bright body, soft darker edges, a wide sheen and a crisp gloss line
+    float core = g1(nx, -0.12, 1.25);
+    vec3 lc = base * (0.70 + 0.38 * core);
+    lc *= 1.0 - 0.38 * pow(1.0 - nz, 1.6);
+    lc *= 0.93 + 0.07 * clamp((s - kBottom) / max(R, 1.0), 0.0, 1.0);
+    vec3 tintW = mix(base, vec3(1.0), 0.65);
+    lc += tintW * 0.26 * g1(nx, -0.46, 4.2);
+    lc += vec3(1.0) * 0.55 * g1(nx, -0.64, 16.0);
+    lc += mix(base, vec3(1.0), 0.5) * 0.22 * g1(nx, 0.80, 7.0);
+    // thin seam where two colours meet
     if (k > 0.5) {
-      float seam = 1.0 - smoothstep(0.0, 2.5, sFront - kBottom);
-      lc = mix(lc, base * 1.4 + 0.08, seam * 0.55);
+      float seam = 1.0 - smoothstep(0.0, 1.6, sFront - kBottom);
+      lc *= 1.0 - 0.16 * seam;
     }
-    lc *= 1.0 - 0.30 * fres;
 
     float liquidA = 1.0 - smoothstep(-px, px, s + ell * nz - surf);
 
@@ -162,105 +168,104 @@ void main() {
       float ring = smoothstep(r, r - 0.05, d) * (0.35 + 0.65 * smoothstep(r - 0.08, r - 0.02, d));
       bub = ring * step(rnd, 0.40 * uFizz + 0.03);
     }
-    lc += vec3(1.0) * bub * 0.55;
+    lc = mix(lc, vec3(1.0), bub * 0.45);
 
-    float la = liquidA * innerBelowRim * 0.97;
+    float la = liquidA * innerBelowRim;
     col = mix(col, lc, la);
-    alpha = max(alpha, la);
+    alpha = mix(alpha, 1.0, la);
 
+    // surface disk seen from slightly above
     if (ell > 0.3) {
       float sBack = s - ell * nz;
       float onDisk = (1.0 - smoothstep(-px, px, sBack - surf)) * smoothstep(-px, px, s + ell * nz - surf);
       vec3 tb = layerColor(3.0);
-      if (layerHidden(3.0) > 0.5) tb = vec3(0.2, 0.16, 0.32);
+      if (layerHidden(3.0) > 0.5) tb = vec3(0.30, 0.25, 0.50);
       float v = clamp((s - surf) / max(ell * nz, 0.5), -1.0, 1.0);
-      vec3 sc = tb * 1.30 + 0.12;
-      sc += vec3(1.0) * 0.60 * exp(-pow((across + 0.40) * 3.0, 2.0) - pow((v + 0.2) * 1.6, 2.0));
-      float edge = smoothstep(0.75, 1.0, abs(across));
-      sc = mix(sc, tb * 0.9, edge * 0.6);
-      float sa = onDisk * inner * step(yTop - 2.0, p.y) * 0.98;
+      vec3 sc = mix(tb, vec3(1.0), 0.22) * (0.96 + 0.08 * v);
+      sc += vec3(1.0) * 0.32 * exp(-pow((across + 0.42) * 2.6, 2.0) - pow((v + 0.15) * 1.8, 2.0));
+      float frontLip = smoothstep(0.55, 1.0, v) * 0.18;
+      sc = mix(sc, vec3(1.0), frontLip);
+      float sa = onDisk * inner * step(yTop - 2.0, p.y);
       col = mix(col, sc, sa);
-      alpha = max(alpha, sa);
+      alpha = mix(alpha, 1.0, sa);
+    }
+
+    // completion shimmer: a soft diagonal light sweep every few seconds
+    if (uSeal > 0.99) {
+      float ph = fract(uTime * 0.28 + uSeed * 0.7);
+      float band = (p.y - yTop) / (yBot - yTop) - nx * 0.25 - (ph * 2.2 - 0.6);
+      col = mix(col, vec3(1.0), 0.30 * exp(-band * band * 90.0) * la);
     }
   }
 
-  // ---------- glass shell ----------
+  // ---------- glass shell over the liquid ----------
   float wall = clamp(body - inner, 0.0, 1.0);
-  vec3 tint = vec3(0.82, 0.90, 1.0);
-  float gA = body * (0.045 + 0.40 * fres) + wall * 0.28;
-  col = mix(col, tint * (0.25 + 0.75 * fres), clamp(gA, 0.0, 1.0) * (1.0 - alpha * 0.55));
-  alpha = max(alpha, clamp(gA, 0.0, 1.0));
-  float edgeLine = (smoothstep(-2.6, -1.0, dCyl) - smoothstep(-0.6, 0.6, dCyl)) * max(step(yTop, p.y), inRimDisk);
-  col += tint * edgeLine * 0.45;
-  alpha = max(alpha, edgeLine * 0.5);
+  float frontGlass = body * step(yTop, p.y);
+  float overA = frontGlass * 0.10 * fres + wall * 0.30;
+  col = mix(col, vec3(1.0), overA);
+  alpha = mix(alpha, 1.0, overA);
 
-  // ---------- rim (ellipse ring at the mouth) ----------
+  // crisp outline
+  float edgeLine = (smoothstep(-2.2, -0.9, dCyl) - smoothstep(-0.5, 0.6, dCyl)) * max(step(yTop, p.y), inRimDisk);
+  col = mix(col, vec3(1.0), edgeLine * 0.75);
+  alpha = mix(alpha, 1.0, edgeLine * 0.75);
+
+  // ---------- rim ----------
   float ro = length(vec2((p.x - cx) / (R + 0.5), (p.y - yTop) / ((R + 0.5) * eb)));
   float ri = length(vec2((p.x - cx) / (R - t), (p.y - yTop) / ((R - t) * eb)));
-  float ring = (1.0 - smoothstep(1.0 - 1.2 / R, 1.0, ro)) * smoothstep(1.0, 1.0 + 1.2 / R, ri);
+  float ring = (1.0 - smoothstep(1.0 - 1.1 / R, 1.0, ro)) * smoothstep(1.0, 1.0 + 1.1 / R, ri);
   float front = step(yTop, p.y);
-  vec3 rc = tint * mix(0.45, 0.95, front) + vec3(1.0) * 0.5 * exp(-pow((nx + 0.5) * 4.0, 2.0)) * front;
-  col = mix(col, rc, ring * 0.85);
-  alpha = max(alpha, ring * mix(0.45, 0.85, front));
+  float ringA = ring * mix(0.55, 0.95, front);
+  col = mix(col, vec3(1.0), ringA);
+  alpha = mix(alpha, 1.0, ringA);
 
-  // ---------- specular streaks on the glass ----------
-  float yFade = smoothstep(yTop + 0.02 * h, yTop + 0.10 * h, p.y) * (1.0 - smoothstep(yBot - R * 1.3, yBot - R * 0.3, p.y));
-  float s1 = exp(-pow((nx + 0.60) * 13.0, 2.0)) * 1.0 * yFade;
-  float s1b = exp(-pow((nx + 0.40) * 30.0, 2.0)) * 0.45 * yFade;
-  float s2 = exp(-pow((nx - 0.70) * 18.0, 2.0)) * 0.35 * yFade;
-  vec2 bc = vec2(cx - 0.40 * R, yBot - 0.42 * R);
-  float s3 = exp(-dot(p - bc, p - bc) / (0.018 * bw * bw)) * 0.65;
-  float spec = (s1 + s1b + s2 + s3) * body * step(yTop, p.y);
-  col += vec3(1.0, 0.98, 0.95) * spec;
-  alpha = max(alpha, clamp(spec, 0.0, 1.0));
+  // ---------- glass highlights ----------
+  float yFade = smoothstep(yTop + 0.015 * h, yTop + 0.08 * h, p.y) * (1.0 - smoothstep(yBot - R * 1.2, yBot - R * 0.35, p.y));
+  float hl = (0.55 * g1(nx, -0.70, 11.0) + 0.85 * g1(nx, -0.80, 30.0) + 0.30 * g1(nx, 0.74, 20.0)) * yFade;
+  vec2 bc = vec2(cx - 0.42 * R, yBot - 0.40 * R);
+  hl += 0.45 * exp(-dot(p - bc, p - bc) / (0.010 * bw * bw));
+  hl *= body * step(yTop, p.y);
+  col = mix(col, vec3(1.0), clamp(hl, 0.0, 1.0));
+  alpha = mix(alpha, 1.0, clamp(hl, 0.0, 1.0));
 
-  // ---------- gem stopper (vial complete) ----------
+  // ---------- jelly cap (vial complete) ----------
   if (uSeal > 0.001) {
     float drop = (1.0 - uSeal) * 0.12 * h;
     vec3 gem = layerColor(0.0);
-    float plugD = sdBox(p - vec2(cx, yTop + 0.015 * h - drop), vec2(R - t * 0.6, 0.032 * h), 2.0);
-    float colD = sdBox(p - vec2(cx, yTop - 0.022 * h - drop), vec2(R * 1.10, 0.014 * h), 0.012 * h);
-    vec2 hc = vec2(cx, yTop - 0.075 * h - drop);
-    vec2 hq = (p - hc) / vec2(R * 1.0, 0.055 * h);
-    float headD = (length(hq) - 1.0) * min(R, 0.055 * h);
-    float plugA = 1.0 - smoothstep(-px, px, plugD);
-    float colA = 1.0 - smoothstep(-px, px, colD);
-    float headA = 1.0 - smoothstep(-px, px, headD);
-    float vis = smoothstep(0.0, 0.35, uSeal);
-    float fx = clamp(hq.x, -1.0, 1.0);
-    float fac = floor((fx + 1.0) * 2.5) / 5.0;
-    vec3 gc = gem * (0.55 + 0.75 * fract(fac * 3.7 + 0.31));
-    gc += gem * gem * 0.6 * (1.0 - length(hq));
-    gc += vec3(1.0) * 0.85 * exp(-dot(hq - vec2(-0.35, -0.35), hq - vec2(-0.35, -0.35)) * 18.0);
-    vec3 gold = mix(vec3(0.50, 0.32, 0.10), vec3(1.0, 0.86, 0.50), 0.4 + 0.6 * (1.0 - abs(nx)));
-    gold += vec3(1.0, 0.95, 0.8) * exp(-pow((nx + 0.35) * 6.0, 2.0)) * 0.55;
-    col = mix(col, gem * 0.55 + 0.05, plugA * vis * 0.8);
-    alpha = max(alpha, plugA * vis * 0.8);
-    col = mix(col, gc, headA * vis);
-    alpha = max(alpha, headA * vis);
-    col = mix(col, gold, colA * vis);
-    alpha = max(alpha, colA * vis);
+    float capH = 0.030 * h;
+    vec2 cc = vec2(cx, yTop - 0.010 * h - drop);
+    float capD = sdBox(p - cc, vec2(R * 1.16, capH), capH * 0.95);
+    vec2 kc = vec2(cx, cc.y - capH - 0.012 * h);
+    float knobD = sdBox(p - kc, vec2(R * 0.50, 0.016 * h), 0.016 * h);
+    float capA = 1.0 - smoothstep(-px, px, min(capD, knobD));
+    float vis = smoothstep(0.0, 0.3, uSeal);
+    float vy = clamp((p.y - (kc.y - 0.016 * h)) / (cc.y + capH - (kc.y - 0.016 * h)), 0.0, 1.0);
+    vec3 cap = mix(mix(gem, vec3(1.0), 0.35), gem * 0.78, smoothstep(0.1, 1.0, vy));
+    cap *= 1.0 - 0.25 * pow(abs(nx), 4.0);
+    cap += vec3(1.0) * 0.55 * g1(nx, -0.50, 5.0) * (1.0 - smoothstep(0.2, 0.75, vy));
+    cap += vec3(1.0) * 0.35 * exp(-pow((p.y - (cc.y - capH * 0.45)) / (0.004 * h), 2.0)) * (1.0 - abs(nx));
+    float under = smoothstep(cc.y + capH - 0.008 * h, cc.y + capH, p.y);
+    cap = mix(cap, gem * 0.55, under * 0.7);
+    float ca = capA * vis;
+    col = mix(col, cap, ca);
+    alpha = mix(alpha, 1.0, ca);
   }
 
-  // ---------- selection halo ----------
+  // ---------- selection glow ----------
   if (uSel > 0.001) {
     float dShape = max(dCyl, yTop - R * eb * nz - p.y);
     float dd = max(dShape, 0.0);
-    float halo = exp(-dd / (0.05 * w)) * (1.0 - body) * step(0.0, dShape - 0.5);
+    float halo = exp(-dd / (0.030 * w)) * (1.0 - smoothstep(0.06 * w, 0.115 * w, dd)) * smoothstep(0.0, 1.5, dShape);
     float pulse = 0.85 + 0.15 * sin(uTime * 5.0);
-    vec3 hc = vec3(1.0, 0.85, 0.55);
-    float ha = halo * uSel * 0.60 * pulse;
-    vec3 pm = col * alpha + hc * ha * (1.0 - alpha);
+    float ha = halo * uSel * 0.75 * pulse;
+    vec3 pm = col * alpha + vec3(1.0) * ha * (1.0 - alpha);
     alpha = alpha + ha * (1.0 - alpha);
     col = pm / max(alpha, 0.0001);
-    col += hc * 0.06 * uSel * body;
   }
-
-  col += layerColor(0.0) * 0.16 * uSeal * innerBelowRim * step(-9999.0, uD.w);
 
   if (uReflect > 0.5) {
     float fromBottom = (h - p.y) / h;
-    alpha *= 0.26 * smoothstep(0.42, 0.0, fromBottom);
+    alpha *= 0.22 * smoothstep(0.42, 0.0, fromBottom);
   }
 
   alpha = clamp(alpha * uAlpha, 0.0, 1.0);

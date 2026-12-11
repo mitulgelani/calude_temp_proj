@@ -178,7 +178,7 @@ class LumoraGame extends FlameGame {
     for (var rows = 1; rows <= 3; rows++) {
       final per = (n / rows).ceil();
       final byW = availW / per;
-      const rowGap = 0.34; // extra space per row for reflection + lift, in vial heights
+      const rowGap = 0.26; // extra space per row for shadow + lift, in vial heights
       final byH = availH / (rows * (3.3 * (1 + rowGap)));
       final cand = math.min(math.min(byW, byH), 82.0);
       if (cand > best + 0.5) {
@@ -190,8 +190,8 @@ class LumoraGame extends FlameGame {
     vh = vw * 3.3;
     geom = VialGeom(vw, vh);
     final per = (n / bestRows).ceil();
-    final rowH = vh * 1.34;
-    final blockH = rowH * bestRows - vh * 0.34;
+    final rowH = vh * 1.26;
+    final blockH = rowH * bestRows - vh * 0.26;
     final top0 = topInset + (availH - blockH) / 2 + vh * 0.06;
     rowShelf = [];
     for (var r = 0; r < bestRows; r++) {
@@ -444,7 +444,7 @@ class LumoraGame extends FlameGame {
             fx.burst(v.pos + Offset(vw / 2, vh * 0.3), kLiquids[v.segs.first.color].color, n: 18, speed: 260);
           }
         }
-        fx.glints(Rect.fromLTWH(0, topInset, size.x, size.y - topInset - bottomInset), chapter.accentColor, 50);
+        fx.glints(Rect.fromLTWH(0, topInset, size.x, size.y - topInset - bottomInset), const Color(0xFFFFFFFF), 50);
       }
       if (prev < 1.5 && winT >= 1.5) {
         onWin(starsFor(puzzle.moves), puzzle.moves);
@@ -589,51 +589,25 @@ class LumoraGame extends FlameGame {
       ..setFloat(16, pulse);
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..shader = bg);
 
-    fx.renderMotes(canvas, time);
-
-    // 2) stage light behind the board + per-vial back glows
-    final boardMid = topInset + (h - topInset - bottomInset) / 2;
-    fx.light(Offset(w / 2, boardMid), math.max(w, h) * 0.55, chapter.accent2Color.withValues(alpha: 0.10));
+    // 2) soft colour bloom behind finished / selected vials
     for (final v in views) {
       if (v.segs.isEmpty) continue;
+      final a = 0.16 * v.sel + 0.20 * v.seal;
+      if (a < 0.01) continue;
       final c = kLiquids[v.segs.last.color].color;
-      final a = 0.10 + 0.22 * v.sel + 0.25 * v.seal;
-      fx.light(v.pos + Offset(vw / 2, vh * 0.62), vw * (1.2 + 0.4 * v.seal), c.withValues(alpha: a));
+      fx.light(v.pos + Offset(vw / 2, vh * 0.58), vw * (1.1 + 0.3 * v.seal), c.withValues(alpha: a));
     }
     fx.flush(canvas);
 
-    // 3) shelves
-    for (final y in rowShelf) {
-      final shelf = Rect.fromLTWH(w * 0.06, y + 1, w * 0.88, 1.6);
-      canvas.drawRect(
-          shelf,
-          Paint()
-            ..shader = LinearGradient(colors: [
-              const Color(0x00C8D8FF),
-              const Color(0x8CDCE8FF),
-              const Color(0x00C8D8FF),
-            ]).createShader(shelf));
-      final glow = Rect.fromLTWH(w * 0.1, y + 2, w * 0.8, vh * 0.30);
-      canvas.drawRect(
-          glow,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [chapter.accentColor.withValues(alpha: 0.07), const Color(0x00000000)],
-            ).createShader(glow));
-    }
-
-    // 4) reflections (resting vials only)
+    // 3) contact shadows: a soft dark ellipse under each vial that shrinks as it lifts
     for (final v in views) {
-      if (v.busy || v.angle.abs() > 0.01) continue;
-      final shelfY = rowShelf[_rowOf(v.index)];
-      canvas.save();
-      canvas.translate(0, 2 * shelfY + 2);
-      canvas.scale(1, -1);
-      canvas.translate(v.pos.dx, v.pos.dy);
-      _drawVial(canvas, v, reflect: true);
-      canvas.restore();
+      if (v.angle.abs() > 0.01) continue;
+      final floorY = rowShelf[_rowOf(v.index)] + vh * 0.012;
+      final lift = (floorY - (v.pos.dy + geom.yBot)).clamp(0.0, vh).toDouble();
+      final k = (1.0 - lift / (vh * 0.35)).clamp(0.25, 1.0).toDouble() * (v.intro < 0 ? 0.0 : math.min(1.0, v.intro * 3));
+      final r = Rect.fromCenter(center: Offset(v.pos.dx + vw / 2, floorY), width: vw * 0.95 * (0.6 + 0.4 * k), height: vw * 0.22 * (0.6 + 0.4 * k));
+      _shadowPaint.color = Color.fromRGBO(8, 4, 28, 0.34 * k);
+      canvas.drawOval(r, _shadowPaint);
     }
 
     // 5) vials (pouring ones last so they pass in front)
@@ -667,6 +641,8 @@ class LumoraGame extends FlameGame {
     fx.render(canvas);
     super.render(canvas);
   }
+
+  final Paint _shadowPaint = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
 
   void _drawVial(Canvas canvas, VialView v, {bool reflect = false}) {
     final s = reflect ? v.reflShader : v.shader;
@@ -738,7 +714,7 @@ class LumoraGame extends FlameGame {
         for (var u = 0; u < s.amount.round(); u++) {
           final yMid = geom.b.dy - geom.heightOf(base + u + 0.5);
           final tp = s.hidden
-              ? _glyph('?', vw * 0.30, const Color(0xCCE8DDFF))
+              ? _glyph('?', vw * 0.32, const Color(0xF2FFFFFF))
               : _glyph(kLiquids[s.color].symbol, vw * 0.24, const Color(0xE6FFFFFF));
           tp.paint(canvas, Offset(vw / 2 - tp.width / 2, yMid - tp.height / 2));
         }
@@ -805,7 +781,7 @@ class LumoraGame extends FlameGame {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
-      ..color = const Color(0xFFFFE3A3).withValues(alpha: 0.35 + 0.5 * k)
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.45 + 0.5 * k)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
     for (final v in [a, b]) {
       final r = RRect.fromRectAndRadius(
@@ -823,7 +799,7 @@ class LumoraGame extends FlameGame {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFFFFE3A3).withValues(alpha: 0.4 + 0.5 * k);
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.5 + 0.5 * k);
     canvas.drawPath(path, ap);
     final dir = (p1 - Offset(0, 8)) - mid;
     final ang = math.atan2(dir.dy, dir.dx);

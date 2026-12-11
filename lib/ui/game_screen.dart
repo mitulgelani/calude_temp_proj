@@ -165,8 +165,8 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.of(context).padding;
-    final top = pad.top + 104;
-    final bottom = pad.bottom + 122 + (tip != null ? 34 : 0);
+    final top = pad.top + 112;
+    final bottom = pad.bottom + 128 + (tip != null ? 44 : 0);
     if (top != _lastTop || bottom != _lastBottom) {
       _lastTop = top;
       _lastBottom = bottom;
@@ -174,7 +174,7 @@ class _GameScreenState extends State<GameScreen> {
     }
     final ch = chapterFor(level.number);
     return Scaffold(
-      backgroundColor: kInk,
+      backgroundColor: ch.baseColor,
       body: Stack(children: [
         Positioned.fill(
           child: GestureDetector(
@@ -189,37 +189,33 @@ class _GameScreenState extends State<GameScreen> {
           right: 0,
           top: pad.top,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 14, 0),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
             child: Column(children: [
               Row(children: [
-                GlassButton(
-                  onTap: () => Navigator.of(context).pop(),
-                  padding: const EdgeInsets.all(10),
-                  child: const Icon(Icons.chevron_left_rounded, size: 26),
-                ),
+                IconSquircle(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).pop()),
                 Expanded(
                   child: Column(children: [
-                    Text('LEVEL ${level.number}', style: display(22, spacing: 5, weight: FontWeight.w300)),
-                    const SizedBox(height: 4),
-                    Text(ch.name.toUpperCase(), style: label(10.5, color: ch.accentColor, spacing: 3.5)),
+                    Text('Level ${level.number}', style: display(28, weight: FontWeight.w600).copyWith(shadows: softTextShadow)),
+                    const SizedBox(height: 2),
+                    Text(ch.name, style: label(13, color: kTextDim, weight: FontWeight.w800)),
                   ]),
                 ),
                 const LumensChip(),
               ]),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (level.hard)
-                  Container(
-                    margin: const EdgeInsets.only(right: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      color: const Color(0x33FF4D6D),
-                      border: Border.all(color: const Color(0x99FF6B8B)),
-                    ),
-                    child: Text('HARD', style: label(10.5, color: const Color(0xFFFFA3B5), spacing: 2.5)),
+                if (level.hard) ...[
+                  Pill(
+                    color: const Color(0xFFFF3D6E),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.local_fire_department_rounded, size: 15, color: Colors.white),
+                      const SizedBox(width: 4),
+                      Text('Hard', style: label(12.5, weight: FontWeight.w900)),
+                    ]),
                   ),
-                Text('MOVES  ${game.moves}', style: label(11, color: kTextDim, spacing: 2.5)),
+                  const SizedBox(width: 8),
+                ],
+                Pill(child: Text('${game.moves} ${game.moves == 1 ? 'move' : 'moves'}')),
               ]),
             ]),
           ),
@@ -227,40 +223,61 @@ class _GameScreenState extends State<GameScreen> {
         // ---------------- tip banner
         if (tip != null)
           Positioned(
-            left: 24,
-            right: 24,
-            bottom: pad.bottom + 120,
+            left: 28,
+            right: 28,
+            bottom: pad.bottom + 132,
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: showWin ? 0 : 1,
                 duration: const Duration(milliseconds: 300),
-                child: Text(tip!, textAlign: TextAlign.center, style: label(13, color: kGold, spacing: 0.4, weight: FontWeight.w500)),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    decoration: BoxDecoration(color: const Color(0xF2FFFFFF), borderRadius: BorderRadius.circular(18), boxShadow: const [
+                      BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 6)),
+                    ]),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.tips_and_updates_rounded, size: 18, color: kCoral),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(tip!, textAlign: TextAlign.center, style: label(13.5, color: kInk, weight: FontWeight.w800))),
+                    ]),
+                  ),
+                ),
               ),
             ),
           ),
         // ---------------- bottom tool bar
         Positioned(
-          left: 0,
-          right: 0,
-          bottom: pad.bottom + 18,
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            _Tool(
-              icon: Icons.undo_rounded,
-              label: undosLeft > 0 ? 'UNDO · $undosLeft' : 'UNDO',
-              cost: undosLeft > 0 ? null : kUndoCost,
-              onTap: game.canUndo ? _undo : null,
+          left: 16,
+          right: 16,
+          bottom: pad.bottom + 14,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+            decoration: BoxDecoration(
+              color: const Color(0x24FFFFFF),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: const Color(0x33FFFFFF), width: 1.2),
             ),
-            _Tool(icon: Icons.refresh_rounded, label: 'RESTART', onTap: _restart),
-            _Tool(icon: Icons.lightbulb_outline_rounded, label: 'HINT', cost: kHintCost, onTap: _hint),
-            _Tool(icon: Icons.add_rounded, label: 'VIAL', cost: game.usedExtra ? null : kVialCost, onTap: game.usedExtra ? null : _addVial),
-          ]),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              _Tool(
+                icon: Icons.undo_rounded,
+                label: 'Undo',
+                badge: undosLeft > 0 ? '$undosLeft' : null,
+                cost: undosLeft > 0 ? null : kUndoCost,
+                onTap: game.canUndo ? _undo : null,
+              ),
+              _Tool(icon: Icons.refresh_rounded, label: 'Restart', onTap: _restart),
+              _Tool(icon: Icons.lightbulb_rounded, label: 'Hint', cost: kHintCost, onTap: _hint),
+              _Tool(icon: Icons.add_rounded, label: 'Vial', cost: game.usedExtra ? null : kVialCost, onTap: game.usedExtra ? null : _addVial),
+            ]),
+          ),
         ),
         // ---------------- stuck banner
         if (stuck && !showWin)
           Positioned(
             left: 24,
             right: 24,
-            top: pad.top + 110,
+            top: pad.top + 118,
             child: _Banner(
               text: 'No moves left',
               sub: 'Undo, restart or add a vial',
@@ -276,12 +293,14 @@ class _GameScreenState extends State<GameScreen> {
           Positioned(
             left: 0,
             right: 0,
-            bottom: pad.bottom + 130,
+            bottom: pad.bottom + 138,
             child: Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                decoration: BoxDecoration(color: const Color(0xE6171330), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x40FFE3A3))),
-                child: Text(toast!, style: label(13, spacing: 0.4)),
+                decoration: BoxDecoration(color: const Color(0xF21B1640), borderRadius: BorderRadius.circular(20), boxShadow: const [
+                  BoxShadow(color: Color(0x40000000), blurRadius: 18, offset: Offset(0, 6)),
+                ]),
+                child: Text(toast!, style: label(14, weight: FontWeight.w800)),
               ),
             ),
           ),
@@ -307,24 +326,41 @@ class _GameScreenState extends State<GameScreen> {
 class _Tool extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String? badge;
   final int? cost;
   final VoidCallback? onTap;
-  const _Tool({required this.icon, required this.label, this.cost, this.onTap});
+  const _Tool({required this.icon, required this.label, this.badge, this.cost, this.onTap});
   @override
   Widget build(BuildContext context) {
+    final on = onTap != null;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      GlassButton(onTap: onTap, padding: const EdgeInsets.all(16), child: Icon(icon, size: 26)),
-      const SizedBox(height: 7),
-      Text(this.label, style: TextStyle(fontSize: 10, letterSpacing: 1.8, fontWeight: FontWeight.w700, color: onTap == null ? const Color(0x59FFFFFF) : kTextDim)),
-      const SizedBox(height: 2),
+      Stack(clipBehavior: Clip.none, children: [
+        GlassButton(onTap: onTap, radius: 18, padding: const EdgeInsets.all(13), child: Icon(icon, size: 26)),
+        if (badge != null)
+          Positioned(
+            right: -5,
+            top: -5,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 20),
+              height: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), boxShadow: const [
+                BoxShadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 2)),
+              ]),
+              child: Text(badge!, style: label(11.5, color: kInk, weight: FontWeight.w900)),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 5),
       SizedBox(
-        height: 14,
+        height: 17,
         child: cost == null
-            ? null
+            ? Text(this.label, style: label(12.5, color: on ? kTextDim : kTextFaint, weight: FontWeight.w800))
             : Row(mainAxisSize: MainAxisSize.min, children: [
-                const GemIcon(size: 11),
+                const GemIcon(size: 13),
                 const SizedBox(width: 3),
-                Text('$cost', style: const TextStyle(fontSize: 10.5, color: Color(0xFFA6F4FF), fontWeight: FontWeight.w700)),
+                Text('$cost', style: label(12.5, color: on ? Colors.white : kTextFaint, weight: FontWeight.w900)),
               ]),
       ),
     ]);
@@ -338,23 +374,30 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
-        color: const Color(0xEB120F26),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0x55FFE3A3)),
-        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 30)],
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 30, offset: Offset(0, 12))],
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(text.toUpperCase(), style: label(14, color: kGold, spacing: 3)),
+        Text(text, style: display(21, color: kInk)),
         const SizedBox(height: 4),
-        Text(sub, style: label(12, color: kTextDim, weight: FontWeight.w400)),
-        const SizedBox(height: 12),
+        Text(sub, style: label(13, color: kInkSoft, weight: FontWeight.w700)),
+        const SizedBox(height: 14),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (final a in actions)
+          for (var i = 0; i < actions.length; i++)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: GlassButton(onTap: a.$2, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9), child: Text(a.$1)),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: GlassButton(
+                primary: true,
+                onTap: actions[i].$2,
+                radius: 16,
+                colors: i == 0 ? null : const [Color(0xFF8C7BFF), Color(0xFF6A4CFF)],
+                lip: i == 0 ? null : const Color(0xFF4A2FCC),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Text(actions[i].$1, style: display(15)),
+              ),
             ),
         ]),
       ]),
@@ -394,71 +437,78 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.last ? 'LEGENDARY' : ['SOLVED', 'BRILLIANT', 'RADIANT'][(widget.stars - 1).clamp(0, 2).toInt()];
+    final title = widget.last ? 'Legendary!' : ['Solved!', 'Brilliant!', 'Perfect!'][(widget.stars - 1).clamp(0, 2).toInt()];
     final fade = _iv(0.0, 0.3, Curves.easeOut);
     return AnimatedBuilder(
       animation: _a,
       builder: (_, __) => Container(
-        color: Color.fromRGBO(4, 3, 10, 0.62 * fade.value),
+        color: Color.fromRGBO(12, 8, 34, 0.55 * fade.value),
         alignment: Alignment.center,
         child: Opacity(
           opacity: fade.value,
-          child: Transform.scale(
-            scale: 0.9 + 0.1 * _iv(0.0, 0.35).value,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 30),
-              padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(34),
-                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF0221B44), Color(0xF00C0A1C)]),
-                border: Border.all(color: const Color(0x66FFE3A3)),
-                boxShadow: [BoxShadow(color: kGoldDeep.withValues(alpha: 0.25), blurRadius: 60, spreadRadius: -10)],
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  for (var i = 0; i < 3; i++)
-                    Padding(
-                      padding: EdgeInsets.only(left: 6, right: 6, bottom: i == 1 ? 14 : 0),
-                      child: Transform.scale(
-                        scale: _iv(0.25 + i * 0.15, 0.55 + i * 0.15).value.clamp(0.0, 1.4).toDouble(),
-                        child: Icon(
-                          Icons.star_rounded,
-                          size: i == 1 ? 64 : 50,
-                          color: i < widget.stars ? kGold : const Color(0x30FFFFFF),
-                          shadows: i < widget.stars ? [Shadow(color: kGold.withValues(alpha: 0.9), blurRadius: 24)] : null,
-                        ),
-                      ),
+          child: Transform.translate(
+            offset: Offset(0, 40 * (1 - _iv(0.0, 0.4).value)),
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+              Container(
+                margin: const EdgeInsets.fromLTRB(28, 44, 28, 0),
+                padding: const EdgeInsets.fromLTRB(22, 66, 22, 22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(34),
+                  color: Colors.white,
+                  boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 50, offset: Offset(0, 20))],
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, style: display(36, color: kInk, weight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Text(
+                      widget.last
+                          ? 'Every vial in every world, sorted.'
+                          : 'Solved in ${widget.moves} moves${widget.hard ? '  ·  Hard level' : ''}',
+                      style: label(14, color: kInkSoft, weight: FontWeight.w700)),
+                  const SizedBox(height: 18),
+                  Opacity(
+                    opacity: _iv(0.6, 0.85, Curves.easeOut).value,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                      decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(40)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const GemIcon(size: 22),
+                        const SizedBox(width: 8),
+                        Text('+${widget.reward}', style: display(22, color: const Color(0xFF2F6BFF))),
+                      ]),
                     ),
-                ]),
-                const SizedBox(height: 14),
-                Text(title, style: display(30, spacing: 8, weight: FontWeight.w300, color: kGold)),
-                const SizedBox(height: 8),
-                Text(widget.last ? 'Every vial in every world, sorted.' : '${widget.moves} moves${widget.hard ? '  ·  hard level' : ''}',
-                    style: label(12.5, color: kTextDim, weight: FontWeight.w400)),
-                const SizedBox(height: 18),
-                Opacity(
-                  opacity: _iv(0.6, 0.85, Curves.easeOut).value,
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const GemIcon(size: 22),
-                    const SizedBox(width: 8),
-                    Text('+${widget.reward}', style: label(22, color: const Color(0xFFA6F4FF), spacing: 1)),
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    child: GlassButton(
+                      primary: true,
+                      onTap: widget.onNext,
+                      radius: 22,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Center(child: Text(widget.last ? 'Home' : 'Next level', style: display(21))),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    _LightIcon(icon: Icons.replay_rounded, text: 'Replay', onTap: widget.onReplay),
+                    const SizedBox(width: 12),
+                    _LightIcon(icon: Icons.home_rounded, text: 'Home', onTap: widget.onHome),
                   ]),
-                ),
-                const SizedBox(height: 22),
-                GlassButton(
-                  primary: true,
-                  onTap: widget.onNext,
-                  padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 16),
-                  child: Text(widget.last ? 'HOME' : 'NEXT LEVEL', style: label(16, color: const Color(0xFF2A1A05), spacing: 3, weight: FontWeight.w800)),
-                ),
-                const SizedBox(height: 12),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  GlassButton(onTap: widget.onReplay, padding: const EdgeInsets.all(12), child: const Icon(Icons.replay_rounded)),
-                  const SizedBox(width: 14),
-                  GlassButton(onTap: widget.onHome, padding: const EdgeInsets.all(12), child: const Icon(Icons.home_rounded)),
                 ]),
+              ),
+              // stars sit on the card's top edge
+              Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                for (var i = 0; i < 3; i++)
+                  Padding(
+                    padding: EdgeInsets.only(left: 2, right: 2, bottom: i == 1 ? 18 : 0),
+                    child: Transform.scale(
+                      scale: _iv(0.25 + i * 0.15, 0.55 + i * 0.15).value.clamp(0.0, 1.4).toDouble(),
+                      child: _BigStar(size: i == 1 ? 88 : 68, on: i < widget.stars),
+                    ),
+                  ),
               ]),
-            ),
+            ]),
           ),
         ),
       ),
@@ -466,3 +516,50 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
   }
 }
 
+class _BigStar extends StatelessWidget {
+  final double size;
+  final bool on;
+  const _BigStar({required this.size, required this.on});
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        Transform.translate(
+          offset: Offset(0, size * 0.05),
+          child: Icon(Icons.star_rounded, size: size, color: on ? const Color(0xFFE07A00) : const Color(0xFFCFCBE3)),
+        ),
+        ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: on ? const [Color(0xFFFFE680), kStar, kStarDeep] : const [Color(0xFFF1EFF8), Color(0xFFE2DFEE), Color(0xFFD9D5EA)],
+          ).createShader(r),
+          child: Icon(Icons.star_rounded, size: size),
+        ),
+      ]),
+    );
+  }
+}
+
+class _LightIcon extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final VoidCallback onTap;
+  const _LightIcon({required this.icon, required this.text, required this.onTap});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          decoration: BoxDecoration(color: const Color(0xFFF2F0FA), borderRadius: BorderRadius.circular(18)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: kInk, size: 20),
+            const SizedBox(width: 6),
+            Text(text, style: display(16, color: kInk)),
+          ]),
+        ),
+      );
+}

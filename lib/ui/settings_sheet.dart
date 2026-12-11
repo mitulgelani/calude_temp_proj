@@ -8,7 +8,7 @@ Future<void> showSettings(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
-    barrierColor: const Color(0x99000000),
+    barrierColor: const Color(0x80100A2E),
     isScrollControlled: true,
     builder: (_) => const _SettingsSheet(),
   );
@@ -27,12 +27,17 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
-        Icon(icon, color: kGold, size: 22),
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: const Color(0xFFF2EFFF), borderRadius: BorderRadius.circular(13)),
+          child: Icon(icon, color: const Color(0xFF6A4CFF), size: 22),
+        ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: label(15, spacing: 0.6)),
-            Text(sub, style: label(11.5, color: kTextDim, spacing: 0.2, weight: FontWeight.w400)),
+            Text(title, style: display(17, color: kInk)),
+            Text(sub, style: label(12.5, color: kInkSoft, weight: FontWeight.w600)),
           ]),
         ),
         Switch(
@@ -42,9 +47,9 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             setState(() => onChanged(v));
           },
           thumbColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.selected) ? const Color(0xFF2A1A05) : const Color(0xFFBFB8DD)),
+              (s) => Colors.white),
           trackColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.selected) ? kGold : const Color(0x26FFFFFF)),
+              (s) => s.contains(WidgetState.selected) ? const Color(0xFF2ED47A) : const Color(0xFFDAD6EA)),
           trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
         ),
       ]),
@@ -56,14 +61,13 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     return Container(
       padding: EdgeInsets.fromLTRB(22, 14, 22, 18 + MediaQuery.of(context).padding.bottom),
       decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF2181430), Color(0xF20A0816)]),
-        border: Border(top: BorderSide(color: Color(0x40FFE3A3))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        color: Colors.white,
       ),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: const Color(0x40FFFFFF), borderRadius: BorderRadius.circular(2)))),
+        Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: const Color(0xFFDAD6EA), borderRadius: BorderRadius.circular(2)))),
         const SizedBox(height: 18),
-        Text('SETTINGS', style: display(20, spacing: 6), textAlign: TextAlign.center),
+        Text('Settings', style: display(26, color: kInk), textAlign: TextAlign.center),
         const SizedBox(height: 16),
         _row(Icons.music_note_rounded, 'Music', 'Ambient score, generated live', p.music, (v) {
           p.setFlag('music', v);
@@ -72,19 +76,19 @@ class _SettingsSheetState extends State<_SettingsSheet> {
         _row(Icons.graphic_eq_rounded, 'Sound effects', 'Glass, pours and chimes', p.sound, (v) => p.setFlag('sound', v)),
         _row(Icons.vibration_rounded, 'Haptics', 'Feel every pour', p.haptics, (v) => p.setFlag('haptics', v)),
         _row(Icons.visibility_rounded, 'Colour symbols', 'Shapes on every liquid (colour-blind friendly)', p.symbols, (v) => p.setFlag('symbols', v)),
-        _row(Icons.auto_awesome_rounded, 'Cinematic graphics', 'Turn off to save battery on older phones', p.highQuality, (v) => p.setFlag('hq', v)),
+        _row(Icons.auto_awesome_rounded, 'Full effects', 'Turn off to save battery on older phones', p.highQuality, (v) => p.setFlag('hq', v)),
         const SizedBox(height: 14),
         TextButton(
           onPressed: () async {
             final ok = await showDialog<bool>(
               context: context,
               builder: (c) => AlertDialog(
-                backgroundColor: const Color(0xFF15122A),
-                title: Text('Reset progress?', style: label(17)),
-                content: Text('All stars, levels and lumens will be cleared.', style: label(13, color: kTextDim, weight: FontWeight.w400)),
+                backgroundColor: Colors.white,
+                title: Text('Reset progress?', style: display(21, color: kInk)),
+                content: Text('All stars, levels and lumens will be cleared.', style: label(14, color: kInkSoft, weight: FontWeight.w600)),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel', style: label(13, color: kTextDim))),
-                  TextButton(onPressed: () => Navigator.pop(c, true), child: Text('Reset', style: label(13, color: const Color(0xFFFF7A90)))),
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel', style: label(14, color: kInkSoft))),
+                  TextButton(onPressed: () => Navigator.pop(c, true), child: Text('Reset', style: label(14, color: const Color(0xFFFF3D6E)))),
                 ],
               ),
             );
@@ -93,10 +97,10 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               if (context.mounted) Navigator.pop(context);
             }
           },
-          child: Text('Reset progress', style: label(12.5, color: const Color(0x99FF9AAA), weight: FontWeight.w500)),
+          child: Text('Reset progress', style: label(13.5, color: const Color(0xFFFF3D6E), weight: FontWeight.w800)),
         ),
         const SizedBox(height: 4),
-        Text('Built by Mitul Gelani', textAlign: TextAlign.center, style: label(11, color: const Color(0x73FFFFFF), weight: FontWeight.w400)),
+        Text('Built by Mitul Gelani', textAlign: TextAlign.center, style: label(12, color: kInkSoft, weight: FontWeight.w600)),
       ]),
     );
   }

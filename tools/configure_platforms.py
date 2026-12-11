@@ -107,12 +107,12 @@ if os.path.isdir(os.path.join(ROOT, 'web')):
     copy('og-image.png', 'web/og-image.png')
     def index(s):
         s = re.sub(r'<title>.*?</title>', '<title>Lumora — Liquid Light Sort</title>', s, flags=re.S)
-        meta = '''<meta name="theme-color" content="#07060F">
+        meta = '''<meta name="theme-color" content="#160E3F">
   <meta property="og:title" content="Lumora — Liquid Light Sort">
   <meta property="og:description" content="A premium liquid-sort puzzle. 400 hand-tuned levels. Every graphic and sound generated in code. Built by Mitul Gelani.">
   <meta property="og:image" content="og-image.png">
   <meta name="twitter:card" content="summary_large_image">
-  <style>html,body{background:#07060F;}</style>
+  <style>html,body{background:#160E3F;}</style>
 '''
         if 'og:title' not in s:
             s = s.replace('</head>', '  ' + meta + '</head>', 1)
@@ -122,8 +122,8 @@ if os.path.isdir(os.path.join(ROOT, 'web')):
     def manifest(s):
         s = re.sub(r'"name":\s*"[^"]*"', '"name": "Lumora"', s)
         s = re.sub(r'"short_name":\s*"[^"]*"', '"short_name": "Lumora"', s)
-        s = re.sub(r'"background_color":\s*"[^"]*"', '"background_color": "#07060F"', s)
-        s = re.sub(r'"theme_color":\s*"[^"]*"', '"theme_color": "#07060F"', s)
+        s = re.sub(r'"background_color":\s*"[^"]*"', '"background_color": "#160E3F"', s)
+        s = re.sub(r'"theme_color":\s*"[^"]*"', '"theme_color": "#160E3F"', s)
         s = re.sub(r'"orientation":\s*"[^"]*"', '"orientation": "portrait-primary"', s)
         s = re.sub(r'"description":\s*"[^"]*"', '"description": "Lumora — Liquid Light Sort"', s)
         return s

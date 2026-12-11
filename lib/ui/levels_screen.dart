@@ -34,21 +34,17 @@ class _LevelsScreenState extends State<LevelsScreen> {
     final chapters = (LevelBook.count / kLevelsPerChapter).ceil();
     final current = chapterFor(Progress.instance.unlocked);
     return Scaffold(
-      backgroundColor: kInk,
+      backgroundColor: current.baseColor,
       body: ShaderBackdrop(
         chapter: current,
         child: SafeArea(
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 16, 6),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
               child: Row(children: [
-                GlassButton(
-                  onTap: () => Navigator.of(context).pop(),
-                  padding: const EdgeInsets.all(10),
-                  child: const Icon(Icons.chevron_left_rounded, size: 26),
-                ),
+                IconSquircle(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).pop()),
                 const SizedBox(width: 14),
-                Text('LEVELS', style: display(22, spacing: 6)),
+                Text('Levels', style: display(28).copyWith(shadows: softTextShadow)),
                 const Spacer(),
                 const LumensChip(),
               ]),
@@ -56,7 +52,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
             Expanded(
               child: ListView.builder(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
                 itemCount: chapters,
                 itemBuilder: (_, c) => _ChapterCard(index: c, onPlay: _open),
               ),
@@ -89,53 +85,68 @@ class _ChapterCard extends StatelessWidget {
       got += p.stars[n] ?? 0;
     }
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      margin: const EdgeInsets.only(bottom: 16),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ch.accentColor.withValues(alpha: 0.16), ch.bottomColor.withValues(alpha: 0.55)],
-        ),
-        border: Border.all(color: ch.accentColor.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(28),
+        color: const Color(0x1FFFFFFF),
+        border: Border.all(color: const Color(0x2EFFFFFF), width: 1.2),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: ch.accentColor, boxShadow: [BoxShadow(color: ch.accentColor, blurRadius: 10)]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // world banner painted in the world's own colours
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [ch.bottomColor, ch.accent2Color, ch.accentColor],
+            ),
           ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(ch.name.toUpperCase(), style: label(14, spacing: 3))),
-          if (locked) const Icon(Icons.lock_rounded, size: 16, color: kTextDim),
-          if (!locked) ...[
-            const Icon(Icons.star_rounded, size: 16, color: kGold),
-            const SizedBox(width: 3),
-            Text('$got/${(last - first + 1) * 3}', style: label(12, color: kGold)),
-          ],
-        ]),
-        const SizedBox(height: 4),
-        Text('Levels $first–$last', style: label(11, color: kTextDim, weight: FontWeight.w400)),
-        const SizedBox(height: 14),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.86),
-          itemCount: last - first + 1,
-          itemBuilder: (_, i) => _LevelOrb(n: first + i, color: ch.accentColor, onTap: onPlay),
+          child: Row(children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('World ${index + 1}', style: label(12.5, color: kTextDim, weight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(ch.name, style: display(23).copyWith(shadows: softTextShadow)),
+            ]),
+            const Spacer(),
+            if (locked)
+              Pill(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.lock_rounded, size: 14, color: Colors.white),
+                const SizedBox(width: 4),
+                Text('Levels $first–$last'),
+              ]))
+            else
+              Pill(
+                color: const Color(0x33000000),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.star_rounded, size: 16, color: kStar),
+                  const SizedBox(width: 3),
+                  Text('$got/${(last - first + 1) * 3}'),
+                ]),
+              ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: GridView.builder(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.82),
+            itemCount: last - first + 1,
+            itemBuilder: (_, i) => _LevelTile(n: first + i, onTap: onPlay),
+          ),
         ),
       ]),
     );
   }
 }
 
-class _LevelOrb extends StatelessWidget {
+class _LevelTile extends StatelessWidget {
   final int n;
-  final Color color;
   final void Function(int) onTap;
-  const _LevelOrb({required this.n, required this.color, required this.onTap});
+  const _LevelTile({required this.n, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final p = Progress.instance;
@@ -143,38 +154,64 @@ class _LevelOrb extends StatelessWidget {
     final current = n == p.unlocked;
     final stars = p.stars[n] ?? 0;
     final hard = LevelBook.get(n).hard;
+    final Widget tile;
+    if (current) {
+      tile = Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: kCoralLip,
+          boxShadow: [BoxShadow(color: kPink.withValues(alpha: 0.6), blurRadius: 16, offset: const Offset(0, 4))],
+        ),
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kCoral, kPink]),
+            border: Border.all(color: const Color(0x66FFFFFF), width: 1.2),
+          ),
+          alignment: Alignment.center,
+          child: Text('$n', style: display(20, weight: FontWeight.w700)),
+        ),
+      );
+    } else if (locked) {
+      tile = Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: const Color(0x14FFFFFF), border: Border.all(color: const Color(0x1FFFFFFF))),
+        alignment: Alignment.center,
+        child: const Icon(Icons.lock_rounded, size: 17, color: Color(0x66FFFFFF)),
+      );
+    } else {
+      tile = Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: Colors.white,
+          boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        alignment: Alignment.center,
+        child: Text('$n', style: display(20, color: kInk, weight: FontWeight.w700)),
+      );
+    }
     return GestureDetector(
       onTap: locked ? null : () => onTap(n),
       child: Column(children: [
         Expanded(
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  center: const Alignment(-0.3, -0.4),
-                  colors: locked
-                      ? [const Color(0x22FFFFFF), const Color(0x0AFFFFFF)]
-                      : current
-                          ? [const Color(0xFFFFF1CF), kGoldDeep]
-                          : [color.withValues(alpha: 0.75), color.withValues(alpha: 0.22)],
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(child: tile),
+            if (hard && !locked)
+              Positioned(
+                right: -3,
+                top: -4,
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(color: Color(0xFFFF3D6E), shape: BoxShape.circle),
+                  child: const Icon(Icons.local_fire_department_rounded, size: 12, color: Colors.white),
                 ),
-                border: Border.all(color: hard && !locked ? const Color(0xFFFF6B8B) : const Color(0x40FFFFFF), width: hard ? 1.6 : 1),
-                boxShadow: current ? [BoxShadow(color: kGold.withValues(alpha: 0.6), blurRadius: 16)] : null,
               ),
-              alignment: Alignment.center,
-              child: locked
-                  ? const Icon(Icons.lock_outline_rounded, size: 15, color: Color(0x66FFFFFF))
-                  : Text('$n', style: label(14, color: current ? const Color(0xFF2A1A05) : kText, spacing: 0, weight: FontWeight.w700)),
-            ),
-          ),
+          ]),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 4),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-              3, (k) => Icon(Icons.star_rounded, size: 11, color: k < stars ? kGold : const Color(0x26FFFFFF))),
+          children: List.generate(3, (k) => Icon(Icons.star_rounded, size: 12, color: k < stars ? kStar : const Color(0x33FFFFFF))),
         ),
       ]),
     );

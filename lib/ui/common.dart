@@ -8,6 +8,7 @@ import '../core/audio.dart';
 import '../core/palette.dart';
 import '../core/progress.dart';
 import '../game/lumora_game.dart';
+import '../game/vial_geom.dart';
 
 // ------------------------------------------------------------------ design tokens
 // Flat, quiet chrome so the glass and liquid carry all the colour.
@@ -359,6 +360,8 @@ class _HeroPainter extends CustomPainter {
   final ValueNotifier<double> t;
   _HeroPainter(this.s, this.t) : super(repaint: t);
 
+  static const _shapes = [0, 1, 3];
+  static final Map<String, VialGeom> _geoms = {};
   static const _sets = [
     [3, 4, 1, 0],
     [2, 2, 2, 2],
@@ -370,7 +373,6 @@ class _HeroPainter extends CustomPainter {
     final vw = math.min(size.width / 4.4, size.height / 3.6);
     final vh = vw * 3.3;
     final time = t.value;
-    final g = VialGeomLite(vw, vh);
     for (var i = 0; i < 3; i++) {
       final sh = s[i];
       final x = size.width / 2 + (i - 1) * vw * 1.3 - vw / 2;
@@ -381,6 +383,7 @@ class _HeroPainter extends CustomPainter {
       final cols = _sets[i];
       final sealed = i == 1;
       final up = Offset(-math.sin(tilt), -math.cos(tilt));
+      final g = _geoms.putIfAbsent('$i|${vw.round()}', () => VialGeom(vw, vh, kShapes[_shapes[i]]));
       final h4 = g.h4;
 
       // soft contact shadow on the "floor" (shrinks as the vial bobs up)
@@ -401,6 +404,7 @@ class _HeroPainter extends CustomPainter {
       }
       // hid x4, sel, seal, slosh, fizz, alpha, reflect, seed
       vals.addAll([0, 0, 0, 0, 0.0, sealed ? 1.0 : 0.0, math.sin(time * 1.3 + i) * 0.10, i == 2 ? 0.6 : 0.0, 1.0, 0.0, i * 0.3]);
+      vals.addAll(g.uniforms);
       for (var k2 = 0; k2 < vals.length; k2++) {
         sh.setFloat(k2, vals[k2].toDouble());
       }

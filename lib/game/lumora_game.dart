@@ -188,7 +188,7 @@ class LumoraGame extends FlameGame {
     }
     vw = best;
     vh = vw * 3.3;
-    geom = VialGeom(vw, vh);
+    geom = VialGeom(vw, vh, shapeForLevel(level.number));
     final per = (n / bestRows).ceil();
     final rowH = vh * 1.26;
     final blockH = rowH * bestRows - vh * 0.26;
@@ -305,7 +305,8 @@ class LumoraGame extends FlameGame {
     final after = before - result.count;
     // tilt until the liquid actually reaches the lip, then keep tipping as it drains
     final a0 = math.min(geom.spillAngle(before.toDouble(), 1) + 0.06, 1.62);
-    final a1 = after == 0 ? math.max(a0 + 0.25, 1.75) : math.min(math.max(geom.spillAngle(after.toDouble(), 1) + 0.10, a0 + 0.12), 1.8);
+    final drain = math.min(geom.spillAngle(0.08, 1) + 0.12, 2.1);
+    final a1 = after == 0 ? math.max(a0 + 0.25, math.max(1.75, drain)) : math.min(math.max(geom.spillAngle(after.toDouble(), 1) + 0.10, a0 + 0.12), 2.0);
     pours.add(_Pour(from, to, result.color, result.count, side, result, src.pos, a0 * side, a1 * side));
     onChanged();
   }
@@ -471,7 +472,7 @@ class LumoraGame extends FlameGame {
   void _updatePour(_Pour p, double dt) {
     final src = views[p.from], dst = views[p.to];
     p.t += dt;
-    final mouth = Offset(dst.home.dx + vw / 2 - p.side * geom.r * 0.18, dst.home.dy + geom.yTop - vh * 0.16);
+    final mouth = Offset(dst.home.dx + vw / 2 - p.side * geom.mouthR * 0.18, dst.home.dy + geom.yTop - vh * 0.16);
     if (p.t < _Pour.tMove) {
       final k = _easeInOut(p.t / _Pour.tMove);
       final ang = p.ang0 * k;
@@ -682,6 +683,10 @@ class LumoraGame extends FlameGame {
       ..setFloat(29, v.intro < 0 ? 0.0 : math.min(1.0, v.intro * 3))
       ..setFloat(30, reflect ? 1.0 : 0.0)
       ..setFloat(31, v.seed);
+    final gu = geom.uniforms;
+    for (var i = 0; i < 8; i++) {
+      s.setFloat(32 + i, gu[i]);
+    }
     canvas.drawRect(Rect.fromLTWH(0, 0, vw, vh), Paint()..shader = s);
   }
 

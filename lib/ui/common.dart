@@ -10,33 +10,38 @@ import '../core/progress.dart';
 import '../game/lumora_game.dart';
 
 // ------------------------------------------------------------------ design tokens
-const kInk = Color(0xFF1B1640); // dark text on light surfaces
-const kInkSoft = Color(0xFF6E6A92);
+// Flat, quiet chrome so the glass and liquid carry all the colour.
+const kInk = Color(0xFF14112B); // primary dark (text on light, solid dark buttons)
+const kInkSoft = Color(0xFF6B6785);
 const kText = Color(0xFFFFFFFF);
-const kTextDim = Color(0xC7FFFFFF);
-const kTextFaint = Color(0x80FFFFFF);
-const kStar = Color(0xFFFFC233);
-const kStarDeep = Color(0xFFFF9F1C);
-const kCoral = Color(0xFFFF7A59);
-const kPink = Color(0xFFFF3D7F);
-const kCoralLip = Color(0xFFC4245E);
+const kTextDim = Color(0xB3FFFFFF);
+const kTextFaint = Color(0x66FFFFFF);
+const kStar = Color(0xFFFFC94D);
+const kStarDeep = Color(0xFFFFB020);
+const kDanger = Color(0xFFFF4D6A);
 const kGem = Color(0xFF52E3FF);
-const kFrost = Color(0x2EFFFFFF);
-const kFrostLine = Color(0x40FFFFFF);
+const kSurface = Color(0x2E000000); // translucent dark control
+const kSurfaceHi = Color(0x47000000);
+const kHairline = Color(0x1FFFFFFF);
+const kHairlineStrong = Color(0x33FFFFFF);
 
 // legacy aliases (older call sites)
 const kGold = kStar;
 const kGoldDeep = kStarDeep;
 
-/// Rounded display face for titles, numbers and buttons.
-TextStyle display(double size, {Color color = kText, double spacing = 0, FontWeight weight = FontWeight.w600}) =>
-    TextStyle(fontFamily: 'Fredoka', fontSize: size, color: color, letterSpacing: spacing, fontWeight: weight, height: 1.05);
+/// Display style: titles and numbers.
+TextStyle display(double size, {Color color = kText, double spacing = -0.4, FontWeight weight = FontWeight.w600}) =>
+    TextStyle(fontFamily: 'Outfit', fontSize: size, color: color, letterSpacing: size >= 24 ? spacing : 0, fontWeight: weight, height: 1.1);
 
-/// Body / UI face.
-TextStyle label(double size, {Color color = kText, double spacing = 0.1, FontWeight weight = FontWeight.w700}) =>
-    TextStyle(fontFamily: 'Nunito', fontSize: size, color: color, letterSpacing: spacing, fontWeight: weight, height: 1.2);
+/// UI / body style.
+TextStyle label(double size, {Color color = kText, double spacing = 0, FontWeight weight = FontWeight.w500}) =>
+    TextStyle(fontFamily: 'Outfit', fontSize: size, color: color, letterSpacing: spacing, fontWeight: weight, height: 1.25);
 
-const _softShadow = [Shadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 2))];
+/// Small tracked caps used sparingly for section eyebrows.
+TextStyle eyebrow({Color color = kTextDim}) =>
+    TextStyle(fontFamily: 'Outfit', fontSize: 11.5, color: color, letterSpacing: 1.6, fontWeight: FontWeight.w600, height: 1.2);
+
+const _softShadow = [Shadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 1))];
 
 // ------------------------------------------------------------------ backdrop
 /// Live shader backdrop for menus (same program as the game board).
@@ -99,25 +104,26 @@ class _BackdropPainter extends CustomPainter {
 }
 
 // ------------------------------------------------------------------ buttons
-/// Pressable button. Primary = chunky candy pill with a 3D lip that squashes on
-/// press; secondary = frosted glass.
+enum BtnKind { light, glass, ink, soft }
+
+/// Flat pressable button. light = solid white (primary on the backdrop),
+/// glass = translucent dark with a hairline, ink = solid dark (primary on white cards),
+/// soft = pale grey (secondary on white cards).
 class GlassButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final bool primary;
+  final BtnKind? kind;
   final EdgeInsets padding;
   final double radius;
-  final List<Color>? colors;
-  final Color? lip;
   const GlassButton({
     super.key,
     required this.child,
     this.onTap,
     this.primary = false,
-    this.padding = const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-    this.radius = 22,
-    this.colors,
-    this.lip,
+    this.kind,
+    this.padding = const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
+    this.radius = 18,
   });
   @override
   State<GlassButton> createState() => _GlassButtonState();
@@ -128,37 +134,13 @@ class _GlassButtonState extends State<GlassButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
-    final primary = widget.primary;
-    final lipH = primary ? 5.0 : 0.0;
-    final press = _down ? lipH - 1 : 0.0;
-    final fg = primary ? Colors.white : kText;
-    final face = Container(
-      padding: widget.padding,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(widget.radius),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: primary ? (widget.colors ?? const [kCoral, kPink]) : const [Color(0x38FFFFFF), Color(0x1FFFFFFF)],
-        ),
-        border: Border.all(color: primary ? const Color(0x59FFFFFF) : kFrostLine, width: 1.2),
-      ),
-      foregroundDecoration: primary
-          ? BoxDecoration(
-              borderRadius: BorderRadius.circular(widget.radius),
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
-                stops: [0.0, 0.5],
-              ),
-            )
-          : null,
-      child: DefaultTextStyle(
-        style: display(17, color: fg, weight: FontWeight.w600).copyWith(shadows: primary ? const [Shadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1))] : null),
-        child: IconTheme(data: IconThemeData(color: fg, size: 22), child: widget.child),
-      ),
-    );
+    final kind = widget.kind ?? (widget.primary ? BtnKind.light : BtnKind.glass);
+    final (Color bg, Color fg, Color? line) = switch (kind) {
+      BtnKind.light => (Colors.white, kInk, null),
+      BtnKind.glass => (_down ? kSurfaceHi : kSurface, kText, kHairline),
+      BtnKind.ink => (kInk, Colors.white, null),
+      BtnKind.soft => (const Color(0xFFF1F0F6), kInk, null),
+    };
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: enabled ? (_) => setState(() => _down = true) : null,
@@ -171,60 +153,61 @@ class _GlassButtonState extends State<GlassButton> {
             }
           : null,
       child: AnimatedOpacity(
-        opacity: enabled ? 1 : 0.42,
+        opacity: enabled ? 1 : 0.38,
         duration: const Duration(milliseconds: 200),
         child: AnimatedScale(
-          scale: _down && !primary ? 0.93 : 1.0,
-          duration: const Duration(milliseconds: 110),
+          scale: _down ? 0.96 : 1.0,
+          duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,
-          child: primary
-              ? Container(
-                  margin: EdgeInsets.only(top: press),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(widget.radius),
-                    color: widget.lip ?? kCoralLip,
-                    boxShadow: [BoxShadow(color: (widget.colors?.last ?? kPink).withValues(alpha: 0.45), blurRadius: 24, offset: const Offset(0, 10), spreadRadius: -6)],
-                  ),
-                  padding: EdgeInsets.only(bottom: lipH - press),
-                  child: face,
-                )
-              : face,
+          child: Container(
+            padding: widget.padding,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(widget.radius),
+              border: line == null ? null : Border.all(color: line, width: 1),
+              boxShadow: kind == BtnKind.light ? const [BoxShadow(color: Color(0x29000000), blurRadius: 24, offset: Offset(0, 8))] : null,
+            ),
+            child: DefaultTextStyle(
+              style: label(16.5, color: fg, weight: FontWeight.w600),
+              child: IconTheme(data: IconThemeData(color: fg, size: 22), child: widget.child),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Square-ish frosted icon button.
+/// Round translucent icon button.
 class IconSquircle extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final double size;
-  const IconSquircle({super.key, required this.icon, this.onTap, this.size = 46});
+  const IconSquircle({super.key, required this.icon, this.onTap, this.size = 44});
   @override
   Widget build(BuildContext context) => GlassButton(
         onTap: onTap,
-        radius: size * 0.34,
-        padding: EdgeInsets.all((size - 24) / 2),
-        child: Icon(icon, size: 24),
+        radius: size / 2,
+        padding: EdgeInsets.all((size - 22) / 2),
+        child: Icon(icon, size: 22),
       );
 }
 
-/// A small frosted pill for labels like the chapter name or move count.
+/// A small flat pill for labels like a tag or counter.
 class Pill extends StatelessWidget {
   final Widget child;
   final Color? color;
   final EdgeInsets padding;
-  const Pill({super.key, required this.child, this.color, this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 5)});
+  const Pill({super.key, required this.child, this.color, this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 5)});
   @override
   Widget build(BuildContext context) => Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: color ?? const Color(0x24FFFFFF),
+          color: color ?? kSurface,
           borderRadius: BorderRadius.circular(40),
-          border: Border.all(color: const Color(0x30FFFFFF)),
+          border: color == null ? Border.all(color: kHairline) : null,
         ),
-        child: DefaultTextStyle(style: label(12.5, color: kText, weight: FontWeight.w800), child: child),
+        child: DefaultTextStyle(style: label(12.5, color: kText, weight: FontWeight.w600), child: child),
       );
 }
 
@@ -242,32 +225,27 @@ class _GemPainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final w = s.width, h = s.height;
     final outline = Path()
-      ..moveTo(w * 0.24, h * 0.14)
-      ..lineTo(w * 0.76, h * 0.14)
+      ..moveTo(w * 0.24, h * 0.16)
+      ..lineTo(w * 0.76, h * 0.16)
       ..lineTo(w, h * 0.40)
-      ..lineTo(w * 0.5, h * 0.96)
+      ..lineTo(w * 0.5, h * 0.92)
       ..lineTo(0, h * 0.40)
       ..close();
-    canvas.drawPath(outline.shift(Offset(0, h * 0.05)), Paint()..color = const Color(0x33000000));
-    canvas.drawPath(
-        outline,
-        Paint()
-          ..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7DF0FF), Color(0xFF2F7BFF)])
-              .createShader(Offset.zero & s));
+    canvas.drawPath(outline, Paint()..color = const Color(0xFF4FB6FF));
     final top = Path()
-      ..moveTo(w * 0.24, h * 0.14)
-      ..lineTo(w * 0.76, h * 0.14)
+      ..moveTo(w * 0.24, h * 0.16)
+      ..lineTo(w * 0.76, h * 0.16)
       ..lineTo(w, h * 0.40)
       ..lineTo(0, h * 0.40)
       ..close();
-    canvas.drawPath(top, Paint()..color = const Color(0x66FFFFFF));
+    canvas.drawPath(top, Paint()..color = const Color(0xFF9EE2FF));
     canvas.drawPath(
         Path()
           ..moveTo(w * 0.5, h * 0.40)
-          ..lineTo(w * 0.5, h * 0.96)
-          ..lineTo(w * 0.26, h * 0.40)
+          ..lineTo(w * 0.5, h * 0.92)
+          ..lineTo(w, h * 0.40)
           ..close(),
-        Paint()..color = const Color(0x40FFFFFF));
+        Paint()..color = const Color(0xFF2F86F0));
   }
 
   @override
@@ -281,21 +259,17 @@ class LumensChip extends StatelessWidget {
     return AnimatedBuilder(
       animation: Progress.instance,
       builder: (_, __) => Container(
-        height: 40,
-        padding: const EdgeInsets.fromLTRB(9, 0, 14, 0),
-        decoration: BoxDecoration(
-          color: const Color(0x2EFFFFFF),
-          borderRadius: BorderRadius.circular(40),
-          border: Border.all(color: kFrostLine, width: 1.2),
-        ),
+        height: 44,
+        padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+        decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(22), border: Border.all(color: kHairline)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const GemIcon(size: 20),
-          const SizedBox(width: 7),
+          const GemIcon(size: 17),
+          const SizedBox(width: 8),
           TweenAnimationBuilder<double>(
             tween: Tween(end: Progress.instance.lumens.toDouble()),
             duration: const Duration(milliseconds: 700),
             curve: Curves.easeOutCubic,
-            builder: (_, v, __) => Text('${v.round()}', style: display(17, weight: FontWeight.w600)),
+            builder: (_, v, __) => Text('${v.round()}', style: label(16, weight: FontWeight.w600).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()])),
           ),
         ]),
       ),
@@ -319,57 +293,35 @@ Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
     );
 
 // ------------------------------------------------------------------ title
-/// "Lumora" logotype: chunky rounded letters, each tinted with a liquid colour,
-/// with a soft 3D extrusion and a glossy highlight.
+/// "lumora" wordmark: clean lowercase type with a row of six liquid drops as the mark.
 class LumoraLogo extends StatelessWidget {
   final double size;
   final Animation<double>? bob;
   const LumoraLogo({super.key, required this.size, this.bob});
 
-  static const _letters = 'Lumora';
-  static const _tints = [0xFFFF5C7A, 0xFFFFC233, 0xFF2EE0A6, 0xFF4FA3FF, 0xFFB07CFF, 0xFFFF7FCF];
+  static const _drops = [0xFFFF3B5C, 0xFFFFC233, 0xFF1FD69A, 0xFF2F7BFF, 0xFF9B5CFF, 0xFFFF6EC7];
 
   @override
   Widget build(BuildContext context) {
-    Widget letter(int i) {
-      final c = Color(_tints[i]);
-      final style = display(size, weight: FontWeight.w700, spacing: 0);
-      final deep = Color.lerp(c, const Color(0xFF1B1640), 0.45)!;
-      return Stack(children: [
-        // extrusion
-        for (var k = 6; k >= 1; k--)
-          Transform.translate(
-            offset: Offset(0, k * size * 0.012),
-            child: Text(_letters[i], style: style.copyWith(color: k == 6 ? const Color(0x55000000) : deep)),
-          ),
-        // face
-        ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (r) => LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color.lerp(c, Colors.white, 0.55)!, c, Color.lerp(c, const Color(0xFF1B1640), 0.12)!],
-            stops: const [0.0, 0.55, 1.0],
-          ).createShader(r),
-          child: Text(_letters[i], style: style),
-        ),
-      ]);
-    }
-
-    final row = Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < _letters.length; i++)
-        bob == null
-            ? letter(i)
-            : AnimatedBuilder(
-                animation: bob!,
-                builder: (_, ch) => Transform.translate(
-                  offset: Offset(0, math.sin(bob!.value * math.pi * 2 + i * 0.7) * size * 0.035),
-                  child: ch,
+    Widget drops(double t) => Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < _drops.length; i++)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: size * 0.045),
+              child: Transform.translate(
+                offset: Offset(0, math.sin(t * math.pi * 2 + i * 0.9) * size * 0.035),
+                child: Container(
+                  width: size * 0.12,
+                  height: size * 0.12,
+                  decoration: BoxDecoration(color: Color(_drops[i]), shape: BoxShape.circle),
                 ),
-                child: letter(i),
               ),
+            ),
+        ]);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Text('lumora', style: display(size, weight: FontWeight.w600, spacing: -size * 0.03).copyWith(shadows: _softShadow)),
+      SizedBox(height: size * 0.16),
+      bob == null ? drops(0) : AnimatedBuilder(animation: bob!, builder: (_, __) => drops(bob!.value)),
     ]);
-    return row;
   }
 }
 

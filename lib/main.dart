@@ -37,9 +37,9 @@ class LumoraApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
-        fontFamily: 'Nunito',
+        fontFamily: 'Outfit',
         scaffoldBackgroundColor: const Color(0xFF160E3F),
-        colorScheme: const ColorScheme.dark(primary: kCoral, secondary: kPink, surface: Colors.white),
+        colorScheme: const ColorScheme.dark(primary: Colors.white, secondary: Colors.white, surface: Colors.white),
         splashFactory: NoSplash.splashFactory,
       ),
       home: const HomeScreen(),

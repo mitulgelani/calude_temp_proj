@@ -44,7 +44,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
               child: Row(children: [
                 IconSquircle(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).pop()),
                 const SizedBox(width: 14),
-                Text('Levels', style: display(28).copyWith(shadows: softTextShadow)),
+                Text('Levels', style: display(26)),
                 const Spacer(),
                 const LumensChip(),
               ]),
@@ -86,57 +86,38 @@ class _ChapterCard extends StatelessWidget {
     }
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        color: const Color(0x1FFFFFFF),
-        border: Border.all(color: const Color(0x2EFFFFFF), width: 1.2),
+        borderRadius: BorderRadius.circular(26),
+        color: const Color(0x24000000),
+        border: Border.all(color: kHairline),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // world banner painted in the world's own colours
-        Container(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [ch.bottomColor, ch.accent2Color, ch.accentColor],
-            ),
-          ),
-          child: Row(children: [
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('World ${index + 1}', style: label(12.5, color: kTextDim, weight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(ch.name, style: display(23).copyWith(shadows: softTextShadow)),
-            ]),
-            const Spacer(),
-            if (locked)
-              Pill(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.lock_rounded, size: 14, color: Colors.white),
-                const SizedBox(width: 4),
-                Text('Levels $first–$last'),
-              ]))
-            else
-              Pill(
-                color: const Color(0x33000000),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.star_rounded, size: 16, color: kStar),
-                  const SizedBox(width: 3),
-                  Text('$got/${(last - first + 1) * 3}'),
-                ]),
-              ),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-          child: GridView.builder(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.82),
-            itemCount: last - first + 1,
-            itemBuilder: (_, i) => _LevelTile(n: first + i, onTap: onPlay),
-          ),
+        Row(children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: locked ? kTextFaint : ch.accentColor)),
+          const SizedBox(width: 8),
+          Text('WORLD ${index + 1}', style: eyebrow()),
+          const Spacer(),
+          if (locked) ...[
+            const Icon(Icons.lock_outline_rounded, size: 14, color: kTextFaint),
+            const SizedBox(width: 5),
+            Text('Levels $first–$last', style: label(13, color: kTextFaint)),
+          ] else ...[
+            const Icon(Icons.star_rounded, size: 15, color: kStar),
+            const SizedBox(width: 4),
+            Text('$got / ${(last - first + 1) * 3}', style: label(13, color: kTextDim, weight: FontWeight.w600)),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        Text(ch.name, style: display(26, color: locked ? kTextDim : kText)),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: 0.8),
+          itemCount: last - first + 1,
+          itemBuilder: (_, i) => _LevelTile(n: first + i, onTap: onPlay),
         ),
       ]),
     );
@@ -154,64 +135,57 @@ class _LevelTile extends StatelessWidget {
     final current = n == p.unlocked;
     final stars = p.stars[n] ?? 0;
     final hard = LevelBook.get(n).hard;
-    final Widget tile;
+    final Color bg;
+    final Color fg;
+    Border? border;
+    List<BoxShadow>? shadow;
     if (current) {
-      tile = Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: kCoralLip,
-          boxShadow: [BoxShadow(color: kPink.withValues(alpha: 0.6), blurRadius: 16, offset: const Offset(0, 4))],
-        ),
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kCoral, kPink]),
-            border: Border.all(color: const Color(0x66FFFFFF), width: 1.2),
-          ),
-          alignment: Alignment.center,
-          child: Text('$n', style: display(20, weight: FontWeight.w700)),
-        ),
-      );
+      bg = Colors.white;
+      fg = kInk;
+      shadow = const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 6))];
     } else if (locked) {
-      tile = Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: const Color(0x14FFFFFF), border: Border.all(color: const Color(0x1FFFFFFF))),
-        alignment: Alignment.center,
-        child: const Icon(Icons.lock_rounded, size: 17, color: Color(0x66FFFFFF)),
-      );
+      bg = Colors.transparent;
+      fg = const Color(0x4DFFFFFF);
+      border = Border.all(color: const Color(0x1AFFFFFF));
     } else {
-      tile = Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: Colors.white,
-          boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3))],
-        ),
-        alignment: Alignment.center,
-        child: Text('$n', style: display(20, color: kInk, weight: FontWeight.w700)),
-      );
+      bg = const Color(0x1FFFFFFF);
+      fg = kText;
+      border = Border.all(color: kHairline);
     }
     return GestureDetector(
       onTap: locked ? null : () => onTap(n),
       child: Column(children: [
         Expanded(
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: tile),
-            if (hard && !locked)
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: bg, border: border, boxShadow: shadow),
+                alignment: Alignment.center,
+                child: Text('$n', style: label(18, color: fg, weight: FontWeight.w600).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+            ),
+            if (hard)
               Positioned(
-                right: -3,
-                top: -4,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(color: Color(0xFFFF3D6E), shape: BoxShape.circle),
-                  child: const Icon(Icons.local_fire_department_rounded, size: 12, color: Colors.white),
-                ),
+                right: 6,
+                top: 6,
+                child: Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: locked ? const Color(0x66FF4D6A) : kDanger)),
               ),
           ]),
         ),
-        const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(3, (k) => Icon(Icons.star_rounded, size: 12, color: k < stars ? kStar : const Color(0x33FFFFFF))),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 10,
+          child: locked
+              ? null
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                      3,
+                      (k) => Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                            child: Icon(Icons.star_rounded, size: 10, color: k < stars ? kStar : const Color(0x33FFFFFF)),
+                          )),
+                ),
         ),
       ]),
     );

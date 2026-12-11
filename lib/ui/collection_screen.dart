@@ -45,7 +45,7 @@ class CollectionScreen extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 4, 24, 6),
-              child: Text('Every world brings a new glass design. Collect them all.',
+              child: Text('Each world unlocks a new glass design',
                   textAlign: TextAlign.center, style: label(14.5, color: const Color(0xFFD9CCFF))),
             ),
             Expanded(

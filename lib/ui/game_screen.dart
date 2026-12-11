@@ -201,6 +201,10 @@ class _GameScreenState extends State<GameScreen> {
                 LumensChip(value: _heldLumens),
               ]),
               const SizedBox(height: 4),
+              AnimatedOpacity(
+                opacity: showWin ? 0 : 1,
+                duration: const Duration(milliseconds: 250),
+                child: Column(children: [
               Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
                 Shine(period: 6, child: LevelPlate('Level ${level.number}')),
                 if (level.hard)
@@ -224,6 +228,8 @@ class _GameScreenState extends State<GameScreen> {
               ]),
               const SizedBox(height: 6),
               GameText('${ch.name}  ·  ${game.moves} ${game.moves == 1 ? 'move' : 'moves'}', size: 15, color: const Color(0xFFD9CCFF)),
+                ]),
+              ),
             ]),
           ),
         ),

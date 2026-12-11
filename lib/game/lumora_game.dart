@@ -822,29 +822,53 @@ class LumoraGame extends FlameGame {
     final local = (cyc % 0.5) / 0.5;
     final press = local < 0.35 ? 0.0 : (local < 0.55 ? (local - 0.35) / 0.2 : 1.0 - (local - 0.55) / 0.45);
     final v = onB ? b : a;
-    final handAt = v.pos + Offset(vw * 0.62, vh * 0.62 + 6 * press);
+    final handAt = v.pos + Offset(vw * 0.52, vh * 0.56 + 6 * press);
     _drawHand(canvas, handAt, vw * 0.95, 1 - 0.08 * press);
   }
 
-  static final Map<int, TextPainter> _hand = {};
+  /// White cartoon glove pointing up; [tip] is the fingertip.
   void _drawHand(Canvas canvas, Offset tip, double size, double scale) {
-    TextPainter tp(Color c, double sz) => TextPainter(
-          text: TextSpan(
-            text: String.fromCharCode(Icons.touch_app_rounded.codePoint),
-            style: TextStyle(fontFamily: Icons.touch_app_rounded.fontFamily, package: Icons.touch_app_rounded.fontPackage, fontSize: sz, color: c),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-    final key = size.round();
-    final dark = _hand[key * 2] ??= tp(const Color(0xFF1B0F52), size * 1.08);
-    final light = _hand[key * 2 + 1] ??= tp(Colors.white, size);
+    final u = size;
     canvas.save();
-    // the icon's finger tip sits near its top-centre-left; anchor that point at [tip]
-    canvas.translate(tip.dx - size * 0.38, tip.dy - size * 0.06);
+    canvas.translate(tip.dx, tip.dy);
+    canvas.rotate(-0.28);
     canvas.scale(scale);
-    canvas.drawCircle(Offset(size * 0.38, size * 0.08), size * 0.16 * (1.6 - scale * 0.6), Paint()..color = const Color(0x55FFFFFF));
-    dark.paint(canvas, Offset(-size * 0.04, -size * 0.02 + 3));
-    light.paint(canvas, Offset.zero);
+    final finger = RRect.fromLTRBR(-0.10 * u, 0, 0.10 * u, 0.52 * u, Radius.circular(0.10 * u));
+    final palm = RRect.fromLTRBR(-0.14 * u, 0.30 * u, 0.36 * u, 0.80 * u, Radius.circular(0.16 * u));
+    final thumb = RRect.fromLTRBR(-0.30 * u, 0.42 * u, -0.02 * u, 0.62 * u, Radius.circular(0.10 * u));
+    final k1 = RRect.fromLTRBR(0.06 * u, 0.26 * u, 0.22 * u, 0.48 * u, Radius.circular(0.08 * u));
+    final k2 = RRect.fromLTRBR(0.20 * u, 0.30 * u, 0.36 * u, 0.52 * u, Radius.circular(0.08 * u));
+    final cuff = RRect.fromLTRBR(-0.10 * u, 0.76 * u, 0.34 * u, 0.92 * u, Radius.circular(0.05 * u));
+    final parts = [cuff, palm, thumb, k2, k1, finger];
+    // tap ripple at the fingertip
+    canvas.drawCircle(Offset.zero, 0.14 * u * (1.8 - scale * 0.8), Paint()..color = const Color(0x40FFFFFF));
+    final out = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(2.5, u * 0.045)
+      ..color = const Color(0xFF1B0F52);
+    final shadow = Paint()..color = const Color(0x55000000);
+    for (final r in parts) {
+      canvas.drawRRect(r.shift(Offset(0.03 * u, 0.05 * u)), shadow);
+    }
+    for (final r in parts) {
+      canvas.drawRRect(r, out);
+    }
+    for (final r in parts) {
+      canvas.drawRRect(
+          r,
+          Paint()
+            ..shader = const LinearGradient(colors: [Colors.white, Color(0xFFDDE0F0)], stops: [0.55, 1.0]).createShader(r.outerRect));
+    }
+    // finger crease lines
+    final crease = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.2, u * 0.022)
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0x661B0F52);
+    canvas.drawLine(Offset(0.13 * u, 0.40 * u), Offset(0.13 * u, 0.50 * u), crease);
+    canvas.drawLine(Offset(0.27 * u, 0.44 * u), Offset(0.27 * u, 0.54 * u), crease);
+    // gloss on the finger
+    canvas.drawRRect(RRect.fromLTRBR(-0.06 * u, 0.05 * u, -0.01 * u, 0.30 * u, Radius.circular(0.03 * u)), Paint()..color = const Color(0xCCFFFFFF));
     canvas.restore();
   }
 }

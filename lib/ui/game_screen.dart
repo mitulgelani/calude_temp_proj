@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/material.dart';
 
-import '../core/audio.dart';
 import '../core/levels.dart';
 import '../core/palette.dart';
 import '../core/progress.dart';
@@ -166,8 +166,8 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.of(context).padding;
-    final top = pad.top + 112;
-    final bottom = pad.bottom + 128 + (tip != null ? 44 : 0);
+    final top = pad.top + 128;
+    final bottom = pad.bottom + 136 + (tip != null ? 56 : 0);
     if (top != _lastTop || bottom != _lastBottom) {
       _lastTop = top;
       _lastBottom = bottom;
@@ -175,7 +175,7 @@ class _GameScreenState extends State<GameScreen> {
     }
     final ch = chapterFor(level.number);
     return Scaffold(
-      backgroundColor: ch.baseColor,
+      backgroundColor: kNavy,
       body: Stack(children: [
         Positioned.fill(
           child: GestureDetector(
@@ -190,87 +190,85 @@ class _GameScreenState extends State<GameScreen> {
           right: 0,
           top: pad.top,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              IconSquircle(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).pop()),
-              Expanded(
-                child: Column(children: [
-                  const SizedBox(height: 2),
-                  Text(ch.name.toUpperCase(), style: eyebrow()),
-                  const SizedBox(height: 4),
-                  Text('Level ${level.number}', style: display(26)),
-                  const SizedBox(height: 8),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (level.hard) ...[
-                      Pill(
-                        color: kDanger,
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        child: Text('HARD', style: label(11, weight: FontWeight.w700, spacing: 1.2)),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Column(children: [
+              Row(children: [
+                IconTile(icon: Icons.arrow_back_rounded, size: 52, onTap: () => Navigator.of(context).pop()),
+                const Spacer(),
+                const LumensChip(),
+              ]),
+              const SizedBox(height: 4),
+              Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                LevelPlate('Level ${level.number}'),
+                if (level.hard)
+                  Positioned(
+                    right: -34,
+                    top: -10,
+                    child: Transform.rotate(
+                      angle: 0.18,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(9, 3, 9, 5),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFF5A5A), Color(0xFFC8102E)]),
+                          border: Border.all(color: kGoldMid, width: 2),
+                          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 3))],
+                        ),
+                        child: const GameText('HARD', size: 15, outline: Color(0xFF5E0812)),
                       ),
-                      const SizedBox(width: 8),
-                    ],
-                    Text('${game.moves} ${game.moves == 1 ? 'move' : 'moves'}', style: label(13.5, color: kTextDim)),
-                  ]),
-                ]),
-              ),
-              const LumensChip(),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 6),
+              GameText('${ch.name}  ·  ${game.moves} ${game.moves == 1 ? 'move' : 'moves'}', size: 15, color: const Color(0xFFD9CCFF)),
             ]),
           ),
         ),
-        // ---------------- tip banner
+        // ---------------- tip
         if (tip != null)
           Positioned(
-            left: 28,
-            right: 28,
-            bottom: pad.bottom + 132,
+            left: 20,
+            right: 20,
+            bottom: pad.bottom + 140,
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: showWin ? 0 : 1,
                 duration: const Duration(milliseconds: 300),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(color: const Color(0xE614112B), borderRadius: BorderRadius.circular(16)),
-                    child: Text(tip!, textAlign: TextAlign.center, style: label(14, color: kText)),
-                  ),
-                ),
+                child: GameText(tip!, size: 22, outline: const Color(0xFF3A0F2E)),
               ),
             ),
           ),
-        // ---------------- bottom tool bar
+        // ---------------- toolbar dock
         Positioned(
-          left: 16,
-          right: 16,
-          bottom: pad.bottom + 14,
-          child: Container(
-            height: 76,
-            decoration: BoxDecoration(
-              color: const Color(0x33000000),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: kHairline),
-            ),
-            child: Row(children: [
-              _Tool(
-                icon: Icons.undo_rounded,
-                text: 'Undo',
-                sub: undosLeft > 0 ? '$undosLeft free' : null,
-                cost: undosLeft > 0 ? null : kUndoCost,
-                onTap: game.canUndo ? _undo : null,
+          left: 0,
+          right: 0,
+          bottom: pad.bottom + 16,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(34),
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A2F9A), Color(0xFF1B1F72)]),
+                border: Border.all(color: const Color(0xFF3B44C2), width: 2),
+                boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 18, offset: Offset(0, 8))],
               ),
-              _Tool(icon: Icons.refresh_rounded, text: 'Restart', onTap: _restart),
-              _Tool(icon: Icons.lightbulb_outline_rounded, text: 'Hint', cost: kHintCost, onTap: _hint),
-              _Tool(icon: Icons.add_rounded, text: 'Vial', cost: game.usedExtra ? null : kVialCost, onTap: game.usedExtra ? null : _addVial),
-            ]),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                _Tool(icon: Icons.undo_rounded, badge: undosLeft > 0 ? '$undosLeft' : null, cost: undosLeft > 0 ? null : kUndoCost, onTap: game.canUndo ? _undo : null),
+                _Tool(icon: Icons.refresh_rounded, onTap: _restart),
+                _Tool(icon: Icons.lightbulb_rounded, cost: kHintCost, onTap: _hint),
+                _Tool(icon: Icons.add_rounded, cost: game.usedExtra ? null : kVialCost, onTap: game.usedExtra ? null : _addVial),
+              ]),
+            ),
           ),
         ),
         // ---------------- stuck banner
         if (stuck && !showWin)
           Positioned(
-            left: 24,
-            right: 24,
-            top: pad.top + 118,
+            left: 22,
+            right: 22,
+            top: pad.top + 150,
             child: _Banner(
-              text: 'No moves left',
+              text: 'No moves left!',
               sub: 'Undo, restart or add a vial',
               actions: [
                 if (game.canUndo) ('Undo', _undo),
@@ -284,14 +282,17 @@ class _GameScreenState extends State<GameScreen> {
           Positioned(
             left: 0,
             right: 0,
-            bottom: pad.bottom + 138,
+            bottom: pad.bottom + 150,
             child: Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [
-                  BoxShadow(color: Color(0x33000000), blurRadius: 20, offset: Offset(0, 8)),
-                ]),
-                child: Text(toast!, style: label(14.5, color: kInk, weight: FontWeight.w600)),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, kCream, kCreamLow]),
+                  border: Border.all(color: const Color(0x66804010), width: 1.5),
+                  boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 6))],
+                ),
+                child: Text(toast!, style: display(18, color: kBrown)),
               ),
             ),
           ),
@@ -299,6 +300,7 @@ class _GameScreenState extends State<GameScreen> {
         if (showWin)
           Positioned.fill(
             child: _WinPanel(
+              level: level.number,
               stars: winStars,
               moves: winMoves,
               reward: winReward,
@@ -316,68 +318,21 @@ class _GameScreenState extends State<GameScreen> {
 
 class _Tool extends StatelessWidget {
   final IconData icon;
-  final String text;
-  final String? sub;
+  final String? badge;
   final int? cost;
   final VoidCallback? onTap;
-  const _Tool({required this.icon, required this.text, this.sub, this.cost, this.onTap});
+  const _Tool({required this.icon, this.badge, this.cost, this.onTap});
   @override
   Widget build(BuildContext context) {
-    final on = onTap != null;
-    final c = on ? kText : kTextFaint;
-    return Expanded(
-      child: _Pressable(
-        onTap: onTap,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, size: 25, color: c),
-          const SizedBox(height: 5),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(text, style: label(12.5, color: c, weight: FontWeight.w600)),
-            if (cost != null) ...[
-              const SizedBox(width: 5),
-              const GemIcon(size: 10),
-              const SizedBox(width: 2),
-              Text('$cost', style: label(12, color: on ? kTextDim : kTextFaint, weight: FontWeight.w600)),
-            ] else if (sub != null) ...[
-              const SizedBox(width: 5),
-              Text(sub!, style: label(12, color: on ? kTextDim : kTextFaint)),
-            ],
-          ]),
-        ]),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Stack(clipBehavior: Clip.none, children: [
+        IconTile(icon: icon, size: 64, onTap: onTap),
+        if (badge != null) Positioned(right: -8, bottom: -6, child: CountBadge(badge!)),
+        if (cost != null) Positioned(left: 0, right: 0, bottom: -12, child: Center(child: PriceTag(cost!))),
+      ]),
     );
   }
-}
-
-/// Plain tap target with a subtle press fade (no chrome).
-class _Pressable extends StatefulWidget {
-  final Widget child;
-  final VoidCallback? onTap;
-  const _Pressable({required this.child, this.onTap});
-  @override
-  State<_Pressable> createState() => _PressableState();
-}
-
-class _PressableState extends State<_Pressable> {
-  bool _down = false;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
-        onTapUp: (_) => setState(() => _down = false),
-        onTapCancel: () => setState(() => _down = false),
-        onTap: widget.onTap == null
-            ? null
-            : () {
-                Audio.click();
-                widget.onTap!();
-              },
-        child: AnimatedOpacity(
-          opacity: _down ? 0.5 : 1,
-          duration: const Duration(milliseconds: 90),
-          child: AnimatedScale(scale: _down ? 0.92 : 1, duration: const Duration(milliseconds: 110), child: widget.child),
-        ),
-      );
 }
 
 class _Banner extends StatelessWidget {
@@ -386,28 +341,24 @@ class _Banner extends StatelessWidget {
   const _Banner({required this.text, required this.sub, required this.actions});
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 36, offset: Offset(0, 14))],
-      ),
+    return GoldPanel(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(text, style: display(21, color: kInk)),
+        GameText(text, size: 30),
         const SizedBox(height: 4),
-        Text(sub, style: label(14, color: kInkSoft)),
-        const SizedBox(height: 16),
+        Text(sub, style: label(15, color: const Color(0xFFE3DAFF))),
+        const SizedBox(height: 14),
         Row(children: [
           for (var i = 0; i < actions.length; i++) ...[
             if (i > 0) const SizedBox(width: 8),
             Expanded(
-              child: GlassButton(
-                kind: i == 0 ? BtnKind.ink : BtnKind.soft,
+              child: CandyButton(
+                candy: i == 0 ? Candy.green : Candy.blue,
                 onTap: actions[i].$2,
-                radius: 14,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Center(child: Text(actions[i].$1, style: label(15, color: i == 0 ? Colors.white : kInk, weight: FontWeight.w600))),
+                radius: 18,
+                lip: 5,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Center(child: GameText(actions[i].$1, size: 19, outline: candyOutline(i == 0 ? Candy.green : Candy.blue))),
               ),
             ),
           ],
@@ -418,10 +369,11 @@ class _Banner extends StatelessWidget {
 }
 
 class _WinPanel extends StatefulWidget {
-  final int stars, moves, reward;
+  final int level, stars, moves, reward;
   final bool hard, last;
   final VoidCallback onNext, onReplay, onHome;
   const _WinPanel({
+    required this.level,
     required this.stars,
     required this.moves,
     required this.reward,
@@ -436,7 +388,7 @@ class _WinPanel extends StatefulWidget {
 }
 
 class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..forward();
 
   @override
   void dispose() {
@@ -444,105 +396,160 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
     super.dispose();
   }
 
-  Animation<double> _iv(double a, double b, [Curve c = Curves.easeOutBack]) =>
-      CurvedAnimation(parent: _a, curve: Interval(a, b, curve: c));
+  Animation<double> _iv(double a, double b, [Curve c = Curves.easeOutBack]) => CurvedAnimation(parent: _a, curve: Interval(a, b, curve: c));
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.last ? 'Legendary' : ['Solved', 'Brilliant', 'Perfect'][(widget.stars - 1).clamp(0, 2).toInt()];
-    final fade = _iv(0.0, 0.3, Curves.easeOut);
-    final pad = MediaQuery.of(context).padding;
+    final title = widget.last ? 'LEGENDARY!' : ['SOLVED!', 'GREAT!', 'PERFECT!'][(widget.stars - 1).clamp(0, 2).toInt()];
+    final fade = _iv(0.0, 0.25, Curves.easeOut);
+    final w = MediaQuery.of(context).size.width;
     return AnimatedBuilder(
       animation: _a,
-      builder: (_, __) => Container(
-        color: Color.fromRGBO(8, 6, 24, 0.5 * fade.value),
-        alignment: Alignment.bottomCenter,
-        child: Transform.translate(
-          offset: Offset(0, 420 * (1 - _iv(0.0, 0.42, Curves.easeOutCubic).value)),
-          child: Container(
-            width: double.infinity,
-            margin: EdgeInsets.fromLTRB(12, 0, 12, pad.bottom + 12),
-            padding: const EdgeInsets.fromLTRB(24, 26, 24, 20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(30),
-              color: Colors.white,
-              boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 50, offset: Offset(0, 16))],
-            ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                for (var i = 0; i < 3; i++)
+      builder: (_, __) => Stack(children: [
+        Positioned.fill(child: Container(color: Color.fromRGBO(4, 3, 18, 0.72 * fade.value))),
+        if (_a.value > 0.15) const Positioned.fill(child: Confetti()),
+        Center(
+          child: Transform.scale(
+            scale: 0.6 + 0.4 * _iv(0.0, 0.4).value,
+            child: Opacity(
+              opacity: fade.value,
+              child: SizedBox(
+                width: math.min(w - 36, 380.0),
+                child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Transform.scale(
-                      scale: _iv(0.30 + i * 0.13, 0.58 + i * 0.13).value.clamp(0.0, 1.4).toDouble(),
-                      child: Icon(Icons.star_rounded, size: 46, color: i < widget.stars ? kStarDeep : const Color(0xFFE6E4EF)),
+                    padding: const EdgeInsets.only(top: 40),
+                    child: GoldPanel(
+                      radius: 38,
+                      padding: const EdgeInsets.fromLTRB(18, 58, 18, 20),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Transform.scale(
+                          scale: _iv(0.2, 0.5).value.clamp(0.0, 1.3).toDouble(),
+                          child: GameText(title, size: 52, gradient: const [Color(0xFFFFF27A), Color(0xFFFFC21F), Color(0xFFFF8A00)], outline: const Color(0xFF6B2A05), outerStroke: Colors.white),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          for (var i = 0; i < 3; i++)
+                            Padding(
+                              padding: EdgeInsets.only(left: 2, right: 2, bottom: i == 1 ? 12 : 0),
+                              child: Transform.scale(
+                                scale: _iv(0.32 + i * 0.12, 0.58 + i * 0.12).value.clamp(0.0, 1.4).toDouble(),
+                                child: _BigStar(size: i == 1 ? 70 : 56, on: i < widget.stars),
+                              ),
+                            ),
+                        ]),
+                        const SizedBox(height: 6),
+                        Text(widget.last ? 'Every vial in every world, sorted.' : '${widget.moves} moves${widget.hard ? '  ·  Hard level' : ''}', style: display(17, color: const Color(0xFFE3DAFF))),
+                        const SizedBox(height: 4),
+                        // reward on a pedestal
+                        SizedBox(
+                          height: 150,
+                          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                            const Positioned(top: -30, child: LightRays(size: 230, color: Color(0xFFC9B2FF))),
+                            const Positioned(bottom: 0, child: Pedestal(width: 230, rays: false)),
+                            Positioned(
+                              bottom: 42,
+                              child: Opacity(
+                                opacity: _iv(0.55, 0.8, Curves.easeOut).value,
+                                child: Transform.translate(
+                                  offset: Offset(0, 20 * (1 - _iv(0.55, 0.85).value)),
+                                  child: const _GemPile(),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 18,
+                              right: 50,
+                              child: Opacity(opacity: _iv(0.65, 0.9, Curves.easeOut).value, child: GameText('+${widget.reward}', size: 36)),
+                            ),
+                          ]),
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: CandyButton(
+                            candy: Candy.green,
+                            onTap: widget.onNext,
+                            radius: 30,
+                            lip: 7,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Center(child: GameText(widget.last ? 'Home' : 'Continue', size: 34, outline: candyOutline(Candy.green))),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: 210,
+                          child: CandyButton(
+                            candy: Candy.orange,
+                            onTap: widget.onReplay,
+                            radius: 24,
+                            lip: 6,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              const Icon(Icons.replay_rounded, size: 26),
+                              const SizedBox(width: 6),
+                              GameText('Replay', size: 24, outline: candyOutline(Candy.orange)),
+                            ]),
+                          ),
+                        ),
+                      ]),
                     ),
                   ),
-              ]),
-              const SizedBox(height: 10),
-              Text(title, style: display(32, color: kInk)),
-              const SizedBox(height: 4),
-              Text(
-                  widget.last ? 'Every vial in every world, sorted.' : '${widget.moves} moves${widget.hard ? '  ·  Hard level' : ''}',
-                  style: label(15, color: kInkSoft)),
-              const SizedBox(height: 18),
-              Opacity(
-                opacity: _iv(0.6, 0.85, Curves.easeOut).value,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(color: const Color(0xFFF1F0F6), borderRadius: BorderRadius.circular(40)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const GemIcon(size: 16),
-                    const SizedBox(width: 6),
-                    Text('+${widget.reward}', style: label(16, color: kInk, weight: FontWeight.w600)),
-                  ]),
-                ),
+                  HeaderTab('Level ${widget.level}', size: 34),
+                  Positioned(right: -6, top: 30, child: CloseButtonCandy(onTap: widget.onHome)),
+                ]),
               ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: GlassButton(
-                  kind: BtnKind.ink,
-                  onTap: widget.onNext,
-                  radius: 18,
-                  padding: const EdgeInsets.symmetric(vertical: 17),
-                  child: Center(child: Text(widget.last ? 'Home' : 'Next level', style: label(17, weight: FontWeight.w600))),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(
-                  child: GlassButton(
-                    kind: BtnKind.soft,
-                    onTap: widget.onReplay,
-                    radius: 16,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.replay_rounded, size: 19),
-                      SizedBox(width: 6),
-                      Text('Replay'),
-                    ]),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: GlassButton(
-                    kind: BtnKind.soft,
-                    onTap: widget.onHome,
-                    radius: 16,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.home_rounded, size: 19),
-                      SizedBox(width: 6),
-                      Text('Home'),
-                    ]),
-                  ),
-                ),
-              ]),
-            ]),
+            ),
           ),
         ),
-      ),
+      ]),
+    );
+  }
+}
+
+class _GemPile extends StatelessWidget {
+  const _GemPile();
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        width: 120,
+        height: 80,
+        child: Stack(children: [
+          Positioned(left: 6, bottom: 0, child: GemIcon(size: 46)),
+          Positioned(right: 4, bottom: 2, child: GemIcon(size: 44)),
+          Positioned(left: 36, bottom: 8, child: GemIcon(size: 58)),
+          Positioned(left: 24, top: 0, child: GemIcon(size: 34)),
+          Positioned(right: 22, top: 6, child: GemIcon(size: 30)),
+        ]),
+      );
+}
+
+class _BigStar extends StatelessWidget {
+  final double size;
+  final bool on;
+  const _BigStar({required this.size, required this.on});
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        Transform.translate(offset: Offset(0, size * 0.06), child: Icon(Icons.star_rounded, size: size * 1.12, color: on ? const Color(0xFF7A3A00) : const Color(0xFF1E0F66))),
+        Icon(Icons.star_rounded, size: size * 1.12, color: on ? const Color(0xFF7A3A00) : const Color(0xFF1E0F66)),
+        ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: on ? const [Color(0xFFFFF59A), kStar, kStarDeep] : const [Color(0xFF4A2FC0), Color(0xFF3A22A8), Color(0xFF2E1990)],
+          ).createShader(r),
+          child: Icon(Icons.star_rounded, size: size),
+        ),
+        if (on)
+          Positioned(
+            left: size * 0.32,
+            top: size * 0.28,
+            child: Container(width: size * 0.12, height: size * 0.08, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(size))),
+          ),
+      ]),
     );
   }
 }

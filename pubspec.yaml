@@ -23,6 +23,9 @@ flutter:
   assets:
     - assets/levels.json
   fonts:
+    - family: Lilita
+      fonts:
+        - asset: assets/fonts/LilitaOne_400Regular.ttf
     - family: Outfit
       fonts:
         - asset: assets/fonts/Outfit_400Regular.ttf

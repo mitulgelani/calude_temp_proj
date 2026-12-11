@@ -1,16 +1,14 @@
 #version 460 core
-// LUMORA — living mesh-gradient backdrop.
-// Four soft colour fields drift slowly and blend like a modern animated wallpaper,
-// with a gentle light bloom, a few out-of-focus bubbles and film grain.
-// uQuality < 0.5 drops the warp and the bubbles.
+// LUMORA — night-sky stage: deep navy, a soft spotlight glow tinted by the world,
+// drifting nebula haze and twinkling four-point sparkles.
 #include <flutter/runtime_effect.glsl>
 
 uniform vec2 uSize;     // 0,1
 uniform float uTime;    // 2
-uniform vec3 uTop;      // 3..5   deep base
-uniform vec3 uBottom;   // 6..8   field 2
-uniform vec3 uAccent;   // 9..11  field 3 (warm glow)
-uniform vec3 uAccent2;  // 12..14 field 4
+uniform vec3 uTop;      // 3..5   deep base (dark)
+uniform vec3 uBottom;   // 6..8   world colour for the glow
+uniform vec3 uAccent;   // 9..11  sparkle tint A
+uniform vec3 uAccent2;  // 12..14 sparkle tint B
 uniform float uQuality; // 15
 uniform float uPulse;   // 16 win flash 0..1
 
@@ -29,72 +27,66 @@ float vnoise(vec2 p) {
              mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
-vec3 toLin(vec3 c) { return c * c; }
-vec3 toSrgb(vec3 c) { return sqrt(max(c, 0.0)); }
-
-float field(vec2 q, vec2 c, float r) {
-  vec2 d = q - c;
-  return exp(-dot(d, d) / (r * r));
+// four-point sparkle: two thin crossed rays + a soft core
+float sparkle(vec2 d, float r) {
+  vec2 a = abs(d) / r;
+  float rays = max(exp(-a.x * 9.0) * exp(-a.y * 1.6), exp(-a.y * 9.0) * exp(-a.x * 1.6));
+  float core = exp(-dot(a, a) * 6.0);
+  return max(rays, core);
 }
 
 void main() {
   vec2 fc = FlutterFragCoord().xy;
-  vec2 uv = fc / uSize;                  // 0..1, y down
+  vec2 uv = fc / uSize;
   float aspect = uSize.x / uSize.y;
   vec2 q = vec2((uv.x - 0.5) * aspect, uv.y);
-  float t = uTime * 0.11;
+  float t = uTime;
 
-  // slow domain warp gives the blobs an organic, liquid edge
+  // deep navy base
+  vec3 navy = mix(vec3(0.020, 0.028, 0.110), uTop * 0.8 + vec3(0.01, 0.01, 0.04), 0.55);
+  vec3 col = navy;
+
+  // spotlight glow behind the board (world tinted)
+  vec3 glowC = mix(vec3(0.10, 0.10, 0.42), uBottom, 0.45);
+  vec2 gq = vec2(q.x * 1.4, uv.y - 0.40);
+  col += glowC * exp(-dot(gq, gq) * 3.2) * 0.42;
+  float shaft = exp(-pow(q.x * 3.2, 2.0)) * smoothstep(0.75, 0.0, uv.y);
+  col += glowC * shaft * 0.18;
+
   if (uQuality > 0.5) {
-    q += 0.06 * vec2(vnoise(q * 2.3 + vec2(t, 0.0)) - 0.5, vnoise(q * 2.3 + vec2(4.0, -t)) - 0.5);
+    float n = vnoise(q * 2.6 + vec2(t * 0.015, -t * 0.01)) * vnoise(q * 5.1 - vec2(t * 0.02, 0.0));
+    col += mix(uAccent2, glowC, 0.5) * n * 0.07;
   }
 
-  // four drifting field centres
-  vec2 c1 = vec2(-0.30 + 0.10 * sin(t * 1.3), 0.10 + 0.06 * cos(t * 1.1));
-  vec2 c2 = vec2(0.32 + 0.08 * cos(t * 0.9), 0.38 + 0.10 * sin(t * 1.2));
-  vec2 c3 = vec2(-0.22 + 0.12 * sin(t * 0.8 + 2.0), 0.80 + 0.06 * cos(t * 1.4));
-  vec2 c4 = vec2(0.30 + 0.10 * sin(t * 1.1 + 1.0), 0.98 + 0.05 * sin(t));
-
-  float w0 = 0.70;
-  float w1 = field(q, c1, 0.55) * 1.1;
-  float w2 = field(q, c2, 0.50) * 1.1;
-  float w3 = field(q, c3, 0.48);
-  float w4 = field(q, c4, 0.45);
-
-  vec3 lin = toLin(uTop) * w0 + toLin(uBottom) * w1 + toLin(uAccent2) * w2 + toLin(uAccent) * w3 + toLin(uBottom) * w4 * 0.6;
-  lin /= (w0 + w1 + w2 + w3 + w4 * 0.6);
-
-  // soft top-light bloom, like a studio key light
-  float bloom = field(vec2(q.x * 0.9, uv.y), vec2(0.0, 0.42), 0.55);
-  lin += toLin(mix(uAccent2, vec3(1.0), 0.55)) * bloom * 0.10;
-
-  // out-of-focus bubbles drifting upward
-  if (uQuality > 0.5) {
-    for (int i = 0; i < 2; i++) {
-      float fi = float(i);
-      vec2 g = q * (3.2 + fi * 2.4) + vec2(fi * 5.3, uTime * (0.035 + fi * 0.02));
-      vec2 cell = floor(g);
-      vec2 f = fract(g) - 0.5;
-      float r = hash12(cell + fi * 17.0);
-      vec2 o = vec2(hash12(cell + 2.7) - 0.5, hash12(cell + 9.1) - 0.5) * 0.5;
-      float rad = 0.10 + 0.12 * hash12(cell + 5.5);
-      float d = length(f - o);
-      float disk = smoothstep(rad, rad - 0.03, d);
-      float ring = disk * smoothstep(rad - 0.06, rad - 0.01, d);
-      float on = step(0.80, r);
-      lin += vec3(1.0) * (disk * 0.010 + ring * 0.014) * on * (1.0 - fi * 0.4);
+  // sparkles (two sizes), twinkling
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float cs = 46.0 + fi * 40.0;
+    vec2 g = fc / cs + vec2(fi * 13.7, fi * 5.1);
+    vec2 cell = floor(g);
+    float r = hash12(cell + fi * 31.0);
+    if (r > 0.80 - fi * 0.08) {
+      vec2 o = vec2(hash12(cell + 1.7), hash12(cell + 6.3)) * 0.7 + 0.15;
+      vec2 d = (fract(g) - o) * cs;
+      float tw = 0.5 + 0.5 * sin(t * (0.8 + 2.0 * hash12(cell + 9.9)) + r * 50.0);
+      float size = (fi < 0.5 ? 2.2 : 4.5) * (0.6 + 0.8 * hash12(cell + 4.4)) * (0.55 + 0.45 * tw);
+      vec3 sc = mix(mix(vec3(0.85, 0.90, 1.0), uAccent, step(0.5, hash12(cell + 2.2)) * 0.7), uAccent2, step(0.75, hash12(cell + 8.8)) * 0.7);
+      col += sc * sparkle(d, size) * (0.35 + 0.65 * tw) * (fi < 0.5 ? 0.55 : 0.85);
     }
   }
 
-  // gentle edge darkening keeps focus on the board
-  vec2 vq = uv - vec2(0.5, 0.52);
-  lin *= 1.0 - 0.38 * dot(vq * vec2(1.3, 0.9), vq * vec2(1.3, 0.9)) * 2.0;
+  // tiny dust stars
+  vec2 sg = fc / 5.0;
+  vec2 sc2 = floor(sg);
+  float sr = hash12(sc2 + 77.0);
+  float sd = length(fract(sg) - 0.5);
+  col += vec3(0.75, 0.80, 1.0) * smoothstep(0.18, 0.0, sd) * step(0.985, sr) * (0.4 + 0.6 * sin(t * 2.0 + sr * 90.0)) * 0.6;
 
-  // win pulse: a warm flash from the centre
-  lin += toLin(uAccent) * uPulse * 0.35 * max(0.0, 1.0 - length(vq) * 1.6);
+  // vignette + win pulse
+  vec2 vq = uv - vec2(0.5, 0.45);
+  col *= 1.0 - 0.55 * dot(vq * vec2(1.2, 0.9), vq * vec2(1.2, 0.9)) * 2.0;
+  col += glowC * uPulse * 0.45 * max(0.0, 1.0 - length(vq) * 1.6);
 
-  vec3 col = toSrgb(lin);
-  // film grain + dither (kills banding on 8-bit panels)
-  col += (hash12(fc * 0.73 + fract(uTime * 0.37) * 61.0) - 0.5) * 0.022;
+  col += (hash12(fc + fract(t) * 61.0) - 0.5) / 255.0;
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

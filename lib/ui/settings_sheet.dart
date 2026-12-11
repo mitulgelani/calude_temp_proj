@@ -5,103 +5,157 @@ import '../core/progress.dart';
 import 'common.dart';
 
 Future<void> showSettings(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showGeneralDialog<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    barrierColor: const Color(0x80100A2E),
-    isScrollControlled: true,
-    builder: (_) => const _SettingsSheet(),
+    barrierDismissible: true,
+    barrierLabel: 'Settings',
+    barrierColor: const Color(0xB3040312),
+    transitionDuration: const Duration(milliseconds: 320),
+    pageBuilder: (_, __, ___) => const _SettingsPanel(),
+    transitionBuilder: (_, a, __, child) => FadeTransition(
+      opacity: a,
+      child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)), child: child),
+    ),
   );
 }
 
-class _SettingsSheet extends StatefulWidget {
-  const _SettingsSheet();
+class _SettingsPanel extends StatefulWidget {
+  const _SettingsPanel();
   @override
-  State<_SettingsSheet> createState() => _SettingsSheetState();
+  State<_SettingsPanel> createState() => _SettingsPanelState();
 }
 
-class _SettingsSheetState extends State<_SettingsSheet> {
+class _SettingsPanelState extends State<_SettingsPanel> {
   Progress get p => Progress.instance;
 
-  Widget _row(IconData icon, String title, String sub, bool value, void Function(bool) onChanged) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(color: const Color(0xFFF1F0F6), borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: kInk, size: 21),
+  Widget _bigToggle(String title, IconData icon, bool on, void Function(bool) set) => Column(mainAxisSize: MainAxisSize.min, children: [
+        GameText(title, size: 22),
+        const SizedBox(height: 8),
+        IconTile(
+          icon: icon,
+          size: 72,
+          candy: on ? Candy.green : Candy.navy,
+          onTap: () => setState(() => set(!on)),
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: label(16.5, color: kInk, weight: FontWeight.w600)),
-            Text(sub, style: label(13, color: kInkSoft)),
-          ]),
-        ),
-        Switch(
-          value: value,
-          onChanged: (v) {
-            Audio.click();
-            setState(() => onChanged(v));
-          },
-          thumbColor: WidgetStateProperty.resolveWith(
-              (s) => Colors.white),
-          trackColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.selected) ? kInk : const Color(0xFFDAD6EA)),
-          trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-        ),
-      ]),
-    );
-  }
+      ]);
+
+  Widget _row(String title, bool on, void Function(bool) set) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: GameText(title, size: 20))),
+          CandySwitch(value: on, onChanged: (v) => setState(() => set(v))),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(22, 14, 22, 18 + MediaQuery.of(context).padding.bottom),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-        color: Colors.white,
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: const Color(0xFFDAD6EA), borderRadius: BorderRadius.circular(2)))),
-        const SizedBox(height: 18),
-        Text('Settings', style: display(24, color: kInk), textAlign: TextAlign.center),
-        const SizedBox(height: 16),
-        _row(Icons.music_note_rounded, 'Music', 'Ambient score, generated live', p.music, (v) {
-          p.setFlag('music', v);
-          Audio.setMusic(v);
-        }),
-        _row(Icons.graphic_eq_rounded, 'Sound effects', 'Glass, pours and chimes', p.sound, (v) => p.setFlag('sound', v)),
-        _row(Icons.vibration_rounded, 'Haptics', 'Feel every pour', p.haptics, (v) => p.setFlag('haptics', v)),
-        _row(Icons.visibility_rounded, 'Colour symbols', 'Shapes on every liquid (colour-blind friendly)', p.symbols, (v) => p.setFlag('symbols', v)),
-        _row(Icons.auto_awesome_rounded, 'Full effects', 'Turn off to save battery on older phones', p.highQuality, (v) => p.setFlag('hq', v)),
-        const SizedBox(height: 14),
-        TextButton(
-          onPressed: () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (c) => AlertDialog(
-                backgroundColor: Colors.white,
-                title: Text('Reset progress?', style: display(21, color: kInk)),
-                content: Text('All stars, levels and lumens will be cleared.', style: label(14, color: kInkSoft, weight: FontWeight.w600)),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel', style: label(14, color: kInkSoft))),
-                  TextButton(onPressed: () => Navigator.pop(c, true), child: Text('Reset', style: label(14, color: kDanger))),
-                ],
+    final w = MediaQuery.of(context).size.width;
+    return Center(
+      child: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: w - 32 > 400 ? 400 : w - 32,
+          child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 40),
+              child: GoldPanel(
+                radius: 36,
+                padding: const EdgeInsets.fromLTRB(16, 58, 16, 18),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Well(
+                    padding: const EdgeInsets.fromLTRB(8, 14, 8, 18),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                      _bigToggle('Sound', Icons.volume_up_rounded, p.sound, (v) => p.setFlag('sound', v)),
+                      _bigToggle('Haptic', Icons.vibration_rounded, p.haptics, (v) => p.setFlag('haptics', v)),
+                      _bigToggle('Music', Icons.music_note_rounded, p.music, (v) {
+                        p.setFlag('music', v);
+                        Audio.setMusic(v);
+                      }),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  Well(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
+                    child: Column(children: [
+                      _row('Colour symbols', p.symbols, (v) => p.setFlag('symbols', v)),
+                      _row('Full effects', p.highQuality, (v) => p.setFlag('hq', v)),
+                    ]),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: 240,
+                    child: CandyButton(
+                      candy: Candy.orange,
+                      radius: 24,
+                      lip: 6,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      onTap: _confirmReset,
+                      child: Center(child: GameText('Reset progress', size: 22, outline: candyOutline(Candy.orange))),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Built by Mitul Gelani', style: label(13, color: const Color(0xFFD9CCFF))),
+                ]),
               ),
-            );
-            if (ok == true) {
-              await p.reset();
-              if (context.mounted) Navigator.pop(context);
-            }
-          },
-          child: Text('Reset progress', style: label(14, color: kDanger, weight: FontWeight.w600)),
+            ),
+            const HeaderTab('Settings', size: 34),
+            Positioned(right: -6, top: 30, child: CloseButtonCandy(onTap: () => Navigator.pop(context))),
+          ]),
         ),
-        const SizedBox(height: 4),
-        Text('Built by Mitul Gelani', textAlign: TextAlign.center, style: label(12.5, color: kInkSoft)),
-      ]),
+      ),
     );
+  }
+
+  Future<void> _confirmReset() async {
+    final ok = await showGeneralDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Reset',
+      barrierColor: const Color(0x99040312),
+      pageBuilder: (c, __, ___) => Center(
+        child: Material(
+          type: MaterialType.transparency,
+          child: SizedBox(
+            width: 320,
+            child: GoldPanel(
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const GameText('Reset progress?', size: 28),
+                const SizedBox(height: 6),
+                Text('All stars, levels and gems will be cleared.', textAlign: TextAlign.center, style: label(15, color: const Color(0xFFE3DAFF))),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Expanded(
+                    child: CandyButton(
+                      candy: Candy.blue,
+                      radius: 18,
+                      lip: 5,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      onTap: () => Navigator.pop(c, false),
+                      child: Center(child: GameText('Cancel', size: 20, outline: candyOutline(Candy.blue))),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: CandyButton(
+                      candy: Candy.red,
+                      radius: 18,
+                      lip: 5,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      onTap: () => Navigator.pop(c, true),
+                      child: Center(child: GameText('Reset', size: 20, outline: candyOutline(Candy.red))),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok == true) {
+      await p.reset();
+      if (mounted) Navigator.pop(context);
+    }
   }
 }

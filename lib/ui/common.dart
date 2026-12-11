@@ -11,38 +11,92 @@ import '../game/lumora_game.dart';
 import '../game/vial_geom.dart';
 
 // ------------------------------------------------------------------ design tokens
-// Flat, quiet chrome so the glass and liquid carry all the colour.
-const kInk = Color(0xFF14112B); // primary dark (text on light, solid dark buttons)
+// Casual-premium kit: gold-rimmed candy buttons, bevelled purple panels, chunky
+// outlined lettering. Everything is drawn in code.
+const kNavy = Color(0xFF0B0E3A);
+const kPurpleHi = Color(0xFF8A5CFF);
+const kPurple = Color(0xFF6A3BEF);
+const kPurpleDeep = Color(0xFF4A22CC);
+const kPurpleWell = Color(0xFF2E1990);
+const kGoldHi = Color(0xFFFFE680);
+const kGoldMid = Color(0xFFFFC23D);
+const kGoldLow = Color(0xFFE08A1C);
+const kOutline = Color(0xFF1B0F52);
+const kCream = Color(0xFFFFF6E2);
+const kCreamLow = Color(0xFFF2D9A8);
+const kBrown = Color(0xFF5B2A0C);
+const kStar = Color(0xFFFFC233);
+const kStarDeep = Color(0xFFFF9F1C);
+const kDanger = Color(0xFFFF4D6A);
+const kInk = Color(0xFF1B0F52);
 const kInkSoft = Color(0xFF6B6785);
 const kText = Color(0xFFFFFFFF);
-const kTextDim = Color(0xB3FFFFFF);
-const kTextFaint = Color(0x66FFFFFF);
-const kStar = Color(0xFFFFC94D);
-const kStarDeep = Color(0xFFFFB020);
-const kDanger = Color(0xFFFF4D6A);
-const kGem = Color(0xFF52E3FF);
-const kSurface = Color(0x2E000000); // translucent dark control
-const kSurfaceHi = Color(0x47000000);
+const kTextDim = Color(0xCCFFFFFF);
+const kTextFaint = Color(0x80FFFFFF);
 const kHairline = Color(0x1FFFFFFF);
-const kHairlineStrong = Color(0x33FFFFFF);
-
-// legacy aliases (older call sites)
 const kGold = kStar;
 const kGoldDeep = kStarDeep;
 
-/// Display style: titles and numbers.
-TextStyle display(double size, {Color color = kText, double spacing = -0.4, FontWeight weight = FontWeight.w600}) =>
-    TextStyle(fontFamily: 'Outfit', fontSize: size, color: color, letterSpacing: size >= 24 ? spacing : 0, fontWeight: weight, height: 1.1);
+/// Chunky display text (Lilita One), plain.
+TextStyle display(double size, {Color color = kText, double spacing = 0, FontWeight weight = FontWeight.w400}) =>
+    TextStyle(fontFamily: 'Lilita', fontSize: size, color: color, letterSpacing: spacing, height: 1.1);
 
-/// UI / body style.
-TextStyle label(double size, {Color color = kText, double spacing = 0, FontWeight weight = FontWeight.w500}) =>
+/// Body text.
+TextStyle label(double size, {Color color = kText, double spacing = 0, FontWeight weight = FontWeight.w600}) =>
     TextStyle(fontFamily: 'Outfit', fontSize: size, color: color, letterSpacing: spacing, fontWeight: weight, height: 1.25);
 
-/// Small tracked caps used sparingly for section eyebrows.
 TextStyle eyebrow({Color color = kTextDim}) =>
-    TextStyle(fontFamily: 'Outfit', fontSize: 11.5, color: color, letterSpacing: 1.6, fontWeight: FontWeight.w600, height: 1.2);
+    TextStyle(fontFamily: 'Lilita', fontSize: 13, color: color, letterSpacing: 1.2, height: 1.2);
 
-const _softShadow = [Shadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 1))];
+const _softShadow = [Shadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 2))];
+
+/// Game lettering: dark outline, drop shadow, solid or gradient fill, optional white outer stroke.
+class GameText extends StatelessWidget {
+  final String text;
+  final double size;
+  final Color color;
+  final List<Color>? gradient;
+  final Color outline;
+  final double stroke;
+  final Color? outerStroke;
+  final TextAlign align;
+  const GameText(this.text,
+      {super.key,
+      this.size = 24,
+      this.color = Colors.white,
+      this.gradient,
+      this.outline = kOutline,
+      this.stroke = 0,
+      this.outerStroke,
+      this.align = TextAlign.center});
+
+  @override
+  Widget build(BuildContext context) {
+    final sw = stroke > 0 ? stroke : size * 0.11;
+    final base = TextStyle(fontFamily: 'Lilita', fontSize: size, height: 1.05, letterSpacing: size * 0.01);
+    Paint strokeP(Color c, double w) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeJoin = StrokeJoin.round
+      ..color = c;
+    final fill = gradient == null
+        ? Text(text, textAlign: align, style: base.copyWith(color: color))
+        : ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: gradient!).createShader(r),
+            child: Text(text, textAlign: align, style: base.copyWith(color: Colors.white)),
+          );
+    return Stack(alignment: Alignment.center, children: [
+      Transform.translate(
+        offset: Offset(0, size * 0.075),
+        child: Text(text, textAlign: align, style: base.copyWith(foreground: strokeP(outerStroke == null ? outline : outline, (outerStroke == null ? sw : sw * 2.1) * 2))),
+      ),
+      if (outerStroke != null) Text(text, textAlign: align, style: base.copyWith(foreground: strokeP(outerStroke!, sw * 2.1 * 2))),
+      Text(text, textAlign: align, style: base.copyWith(foreground: strokeP(outline, sw * 2))),
+      fill,
+    ]);
+  }
+}
 
 // ------------------------------------------------------------------ backdrop
 /// Live shader backdrop for menus (same program as the game board).
@@ -105,43 +159,87 @@ class _BackdropPainter extends CustomPainter {
 }
 
 // ------------------------------------------------------------------ buttons
-enum BtnKind { light, glass, ink, soft }
+enum Candy { green, orange, purple, red, blue, navy }
 
-/// Flat pressable button. light = solid white (primary on the backdrop),
-/// glass = translucent dark with a hairline, ink = solid dark (primary on white cards),
-/// soft = pale grey (secondary on white cards).
-class GlassButton extends StatefulWidget {
+class _CandyPal {
+  final Color top, bottom, lip, outline;
+  const _CandyPal(this.top, this.bottom, this.lip, this.outline);
+}
+
+const _pals = {
+  Candy.green: _CandyPal(Color(0xFF8DF53C), Color(0xFF2BBF1B), Color(0xFF178A10), Color(0xFF0F5A0A)),
+  Candy.orange: _CandyPal(Color(0xFFFFA244), Color(0xFFF25512), Color(0xFFB33A07), Color(0xFF7A2604)),
+  Candy.purple: _CandyPal(Color(0xFF9C74FF), Color(0xFF5E30EA), Color(0xFF3B1AA6), Color(0xFF22106A)),
+  Candy.red: _CandyPal(Color(0xFFFF6B6B), Color(0xFFDB1F31), Color(0xFF98101F), Color(0xFF5E0812)),
+  Candy.blue: _CandyPal(Color(0xFF45D0FF), Color(0xFF1C7EF2), Color(0xFF1252B3), Color(0xFF0A2F6E)),
+  Candy.navy: _CandyPal(Color(0xFF3A3F9E), Color(0xFF23277A), Color(0xFF151857), Color(0xFF0B0D33)),
+};
+
+Color candyOutline(Candy c) => _pals[c]!.outline;
+
+/// The signature 3D button: gold rim, glossy candy body, a darker lip underneath
+/// that squashes when pressed, and a soft drop shadow.
+class CandyButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
-  final bool primary;
-  final BtnKind? kind;
-  final EdgeInsets padding;
+  final Candy candy;
   final double radius;
-  const GlassButton({
+  final EdgeInsets padding;
+  final bool rim;
+  final double lip;
+  const CandyButton({
     super.key,
     required this.child,
     this.onTap,
-    this.primary = false,
-    this.kind,
-    this.padding = const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
-    this.radius = 18,
+    this.candy = Candy.green,
+    this.radius = 26,
+    this.padding = const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+    this.rim = true,
+    this.lip = 6,
   });
   @override
-  State<GlassButton> createState() => _GlassButtonState();
+  State<CandyButton> createState() => _CandyButtonState();
 }
 
-class _GlassButtonState extends State<GlassButton> {
+class _CandyButtonState extends State<CandyButton> {
   bool _down = false;
   @override
   Widget build(BuildContext context) {
+    final pal = _pals[widget.candy]!;
     final enabled = widget.onTap != null;
-    final kind = widget.kind ?? (widget.primary ? BtnKind.light : BtnKind.glass);
-    final (Color bg, Color fg, Color? line) = switch (kind) {
-      BtnKind.light => (Colors.white, kInk, null),
-      BtnKind.glass => (_down ? kSurfaceHi : kSurface, kText, kHairline),
-      BtnKind.ink => (kInk, Colors.white, null),
-      BtnKind.soft => (const Color(0xFFF1F0F6), kInk, null),
-    };
+    final press = _down ? widget.lip * 0.7 : 0.0;
+    final r = widget.radius;
+    final rimW = widget.rim ? 3.5 : 0.0;
+    final body = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r - rimW),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [pal.top, pal.bottom], stops: const [0.0, 0.85]),
+      ),
+      child: Stack(children: [
+        // inner gloss band across the upper half
+        Positioned(
+          left: 6,
+          right: 6,
+          top: 4,
+          child: Container(
+            height: 14,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x73FFFFFF), Color(0x00FFFFFF)]),
+            ),
+          ),
+        ),
+        // tiny specular dot in the top-left corner
+        Positioned(left: r * 0.45, top: 6, child: Container(width: 8, height: 5, decoration: BoxDecoration(color: const Color(0xCCFFFFFF), borderRadius: BorderRadius.circular(4)))),
+        Padding(padding: widget.padding, child: IconTheme(data: const IconThemeData(color: Colors.white, size: 26, shadows: [Shadow(color: Color(0x99000000), offset: Offset(0, 2), blurRadius: 2)]), child: widget.child)),
+      ]),
+    );
+    final core = Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(r - rimW), color: pal.lip),
+      padding: EdgeInsets.only(bottom: widget.lip - press),
+      margin: EdgeInsets.only(top: press),
+      child: body,
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: enabled ? (_) => setState(() => _down = true) : null,
@@ -154,24 +252,19 @@ class _GlassButtonState extends State<GlassButton> {
             }
           : null,
       child: AnimatedOpacity(
-        opacity: enabled ? 1 : 0.38,
-        duration: const Duration(milliseconds: 200),
+        opacity: enabled ? 1 : 0.5,
+        duration: const Duration(milliseconds: 180),
         child: AnimatedScale(
-          scale: _down ? 0.96 : 1.0,
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
+          scale: _down ? 0.97 : 1,
+          duration: const Duration(milliseconds: 90),
           child: Container(
-            padding: widget.padding,
+            padding: EdgeInsets.all(rimW),
             decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(widget.radius),
-              border: line == null ? null : Border.all(color: line, width: 1),
-              boxShadow: kind == BtnKind.light ? const [BoxShadow(color: Color(0x29000000), blurRadius: 24, offset: Offset(0, 8))] : null,
+              borderRadius: BorderRadius.circular(r),
+              gradient: widget.rim ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kGoldHi, kGoldMid, kGoldLow]) : null,
+              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 6))],
             ),
-            child: DefaultTextStyle(
-              style: label(16.5, color: fg, weight: FontWeight.w600),
-              child: IconTheme(data: IconThemeData(color: fg, size: 22), child: widget.child),
-            ),
+            child: core,
           ),
         ),
       ),
@@ -179,41 +272,273 @@ class _GlassButtonState extends State<GlassButton> {
   }
 }
 
-/// Round translucent icon button.
+/// Square candy icon button (toolbar, settings, back) with an optional badge.
+class IconTile extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size;
+  final Candy candy;
+  final Widget? badge;
+  final bool rim;
+  const IconTile({super.key, required this.icon, this.onTap, this.size = 64, this.candy = Candy.purple, this.badge, this.rim = true});
+  @override
+  Widget build(BuildContext context) {
+    final b = CandyButton(
+      onTap: onTap,
+      candy: candy,
+      rim: rim,
+      radius: size * 0.30,
+      lip: size * 0.08,
+      padding: EdgeInsets.all(size * 0.17),
+      child: Icon(icon, size: size * 0.40),
+    );
+    if (badge == null) return b;
+    return Stack(clipBehavior: Clip.none, children: [b, Positioned(right: -size * 0.12, bottom: -size * 0.10, child: badge!)]);
+  }
+}
+
+/// Kept for older call sites: maps to the candy kit.
 class IconSquircle extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final double size;
-  const IconSquircle({super.key, required this.icon, this.onTap, this.size = 44});
+  const IconSquircle({super.key, required this.icon, this.onTap, this.size = 50});
   @override
-  Widget build(BuildContext context) => GlassButton(
-        onTap: onTap,
-        radius: size / 2,
-        padding: EdgeInsets.all((size - 22) / 2),
-        child: Icon(icon, size: 22),
+  Widget build(BuildContext context) => IconTile(icon: icon, onTap: onTap, size: size);
+}
+
+/// Red count badge (e.g. free undos left).
+class CountBadge extends StatelessWidget {
+  final String text;
+  final double size;
+  const CountBadge(this.text, {super.key, this.size = 26});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFF4A6E), Color(0xFFC0123A)]),
+          border: Border.all(color: const Color(0xFF5A0A1C), width: 2),
+          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
+        ),
+        child: GameText(text, size: size * 0.55, outline: const Color(0xFF5A0A1C)),
       );
 }
 
-/// A small flat pill for labels like a tag or counter.
-class Pill extends StatelessWidget {
+/// Cream price tag with a gem.
+class PriceTag extends StatelessWidget {
+  final int cost;
+  const PriceTag(this.cost, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(5, 1, 7, 1),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kCream, kCreamLow]),
+          border: Border.all(color: kBrown.withValues(alpha: 0.55), width: 1.5),
+          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const GemIcon(size: 14),
+          const SizedBox(width: 3),
+          Text('$cost', style: display(14, color: kBrown)),
+        ]),
+      );
+}
+
+/// Bevelled purple panel with a gold frame.
+class GoldPanel extends StatelessWidget {
   final Widget child;
-  final Color? color;
   final EdgeInsets padding;
-  const Pill({super.key, required this.child, this.color, this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 5)});
+  final double radius;
+  final bool frame;
+  const GoldPanel({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.radius = 30, this.frame = true});
+  @override
+  Widget build(BuildContext context) {
+    final f = frame ? 5.0 : 0.0;
+    return Container(
+      padding: EdgeInsets.all(f),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: frame ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kGoldHi, kGoldMid, kGoldLow]) : null,
+        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 14))],
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius - f),
+          color: kPurpleDeep,
+        ),
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius - f),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7A4DFA), Color(0xFF5A2DE3)]),
+            border: const Border(top: BorderSide(color: Color(0x66C8B5FF), width: 2)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Recessed dark well inside a panel.
+class Well extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  const Well({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.radius = 26});
   @override
   Widget build(BuildContext context) => Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: color ?? kSurface,
-          borderRadius: BorderRadius.circular(40),
-          border: color == null ? Border.all(color: kHairline) : null,
+          borderRadius: BorderRadius.circular(radius),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF26137A), Color(0xFF341C9E)]),
+          border: const Border(bottom: BorderSide(color: Color(0x40B9A2FF), width: 2)),
         ),
-        child: DefaultTextStyle(style: label(12.5, color: kText, weight: FontWeight.w600), child: child),
+        child: child,
       );
 }
 
+/// Title tab that sits on top of a panel.
+class HeaderTab extends StatelessWidget {
+  final String text;
+  final double size;
+  const HeaderTab(this.text, {super.key, this.size = 36});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18), bottom: Radius.circular(30)),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kGoldHi, kGoldMid, kGoldLow]),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 6))],
+        ),
+        child: Container(
+          padding: EdgeInsets.fromLTRB(size * 0.9, size * 0.28, size * 0.9, size * 0.38),
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(14), bottom: Radius.circular(26)),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8457FF), Color(0xFF5226DE)]),
+          ),
+          child: GameText(text, size: size),
+        ),
+      );
+}
+
+/// Round red close button with a gold rim.
+class CloseButtonCandy extends StatelessWidget {
+  final VoidCallback onTap;
+  final double size;
+  const CloseButtonCandy({super.key, required this.onTap, this.size = 52});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CandyButton(
+          onTap: onTap,
+          candy: Candy.red,
+          radius: size / 2,
+          lip: 4,
+          padding: EdgeInsets.zero,
+          child: SizedBox(width: size - 7, height: size - 11, child: CustomPaint(painter: _XPainter())),
+        ),
+      );
+}
+
+class _XPainter extends CustomPainter {
+  @override
+  void paint(Canvas c, Size s) {
+    final k = s.shortestSide * 0.24;
+    final ctr = s.center(Offset.zero);
+    for (final w in [k * 0.62, k * 0.38]) {
+      final p = Paint()
+        ..strokeWidth = w
+        ..strokeCap = StrokeCap.round
+        ..color = w > k * 0.5 ? const Color(0xFF5E0812) : Colors.white;
+      final d = k * 1.05;
+      c.drawLine(ctr + Offset(-d, -d + 1), ctr + Offset(d, d + 1), p);
+      c.drawLine(ctr + Offset(d, -d + 1), ctr + Offset(-d, d + 1), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Pill toggle: green ON with a gold knob, grey OFF.
+class CandySwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const CandySwitch({super.key, required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () {
+          Audio.click();
+          onChanged(!value);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 96,
+          height: 44,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kGoldHi, kGoldLow]),
+            boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 6, offset: Offset(0, 3))],
+          ),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(21),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: value ? const [Color(0xFF1E9E12), Color(0xFF3FD423)] : const [Color(0xFF5B5675), Color(0xFF7F7A9C)],
+              ),
+            ),
+            child: Stack(children: [
+              AnimatedAlign(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                alignment: value ? Alignment.centerLeft : Alignment.centerRight,
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: GameText(value ? 'ON' : 'OFF', size: 16, outline: const Color(0xFF0F3A0A))),
+              ),
+              AnimatedAlign(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const RadialGradient(center: Alignment(-0.35, -0.45), colors: [Color(0xFFFFF0A0), kGoldMid, kGoldLow], stops: [0.0, 0.55, 1.0]),
+                    border: Border.all(color: const Color(0xFFB0600E), width: 1.5),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Legacy flat button name, now a candy button.
+class GlassButton extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool primary;
+  final EdgeInsets padding;
+  final double radius;
+  const GlassButton({super.key, required this.child, this.onTap, this.primary = false, this.padding = const EdgeInsets.symmetric(horizontal: 22, vertical: 12), this.radius = 22});
+  @override
+  Widget build(BuildContext context) => CandyButton(onTap: onTap, candy: primary ? Candy.green : Candy.purple, padding: padding, radius: radius, child: child);
+}
+
 // ------------------------------------------------------------------ currency
-/// Small faceted gem used as the currency icon.
+/// Faceted 3D gem used as the currency icon.
 class GemIcon extends StatelessWidget {
   final double size;
   const GemIcon({super.key, this.size = 18});
@@ -225,57 +550,283 @@ class _GemPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final w = s.width, h = s.height;
-    final outline = Path()
-      ..moveTo(w * 0.24, h * 0.16)
-      ..lineTo(w * 0.76, h * 0.16)
-      ..lineTo(w, h * 0.40)
-      ..lineTo(w * 0.5, h * 0.92)
-      ..lineTo(0, h * 0.40)
-      ..close();
-    canvas.drawPath(outline, Paint()..color = const Color(0xFF4FB6FF));
-    final top = Path()
-      ..moveTo(w * 0.24, h * 0.16)
-      ..lineTo(w * 0.76, h * 0.16)
-      ..lineTo(w, h * 0.40)
-      ..lineTo(0, h * 0.40)
-      ..close();
-    canvas.drawPath(top, Paint()..color = const Color(0xFF9EE2FF));
-    canvas.drawPath(
-        Path()
-          ..moveTo(w * 0.5, h * 0.40)
-          ..lineTo(w * 0.5, h * 0.92)
-          ..lineTo(w, h * 0.40)
-          ..close(),
-        Paint()..color = const Color(0xFF2F86F0));
+    Path poly(List<double> xy) {
+      final p = Path()..moveTo(xy[0] * w, xy[1] * h);
+      for (var i = 2; i < xy.length; i += 2) {
+        p.lineTo(xy[i] * w, xy[i + 1] * h);
+      }
+      return p..close();
+    }
+
+    final outline = poly([0.22, 0.12, 0.78, 0.12, 1.0, 0.38, 0.5, 0.95, 0.0, 0.38]);
+    canvas.drawPath(outline.shift(Offset(0, h * 0.06)), Paint()..color = const Color(0x55000000));
+    canvas.drawPath(outline, Paint()..color = const Color(0xFF0B2A6E)..style = PaintingStyle.stroke..strokeWidth = w * 0.11..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(poly([0.0, 0.38, 1.0, 0.38, 0.5, 0.95]), Paint()..color = const Color(0xFF1F7BFF));
+    canvas.drawPath(poly([0.22, 0.38, 0.5, 0.95, 0.0, 0.38]), Paint()..color = const Color(0xFF3FA0FF));
+    canvas.drawPath(poly([0.5, 0.38, 0.78, 0.38, 0.5, 0.95]), Paint()..color = const Color(0xFF1560E0));
+    canvas.drawPath(poly([0.22, 0.12, 0.78, 0.12, 1.0, 0.38, 0.0, 0.38]), Paint()..color = const Color(0xFF7FD8FF));
+    canvas.drawPath(poly([0.36, 0.12, 0.64, 0.12, 0.70, 0.38, 0.30, 0.38]), Paint()..color = const Color(0xFFC8F2FF));
+    canvas.drawCircle(Offset(w * 0.30, h * 0.24), w * 0.06, Paint()..color = Colors.white);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+/// Cream currency chip with the gem overlapping its left end.
 class LumensChip extends StatelessWidget {
   const LumensChip({super.key});
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Progress.instance,
-      builder: (_, __) => Container(
-        height: 44,
-        padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
-        decoration: BoxDecoration(color: kSurface, borderRadius: BorderRadius.circular(22), border: Border.all(color: kHairline)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const GemIcon(size: 17),
-          const SizedBox(width: 8),
-          TweenAnimationBuilder<double>(
-            tween: Tween(end: Progress.instance.lumens.toDouble()),
-            duration: const Duration(milliseconds: 700),
-            curve: Curves.easeOutCubic,
-            builder: (_, v, __) => Text('${v.round()}', style: label(16, weight: FontWeight.w600).copyWith(fontFeatures: const [ui.FontFeature.tabularFigures()])),
-          ),
-        ]),
+      builder: (_, __) => CreamChip(
+        icon: const GemIcon(size: 40),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: Progress.instance.lumens.toDouble()),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, __) => Text('${v.round()}', style: display(22, color: kBrown)),
+        ),
       ),
     );
   }
+}
+
+class CreamChip extends StatelessWidget {
+  final Widget icon;
+  final Widget child;
+  const CreamChip({super.key, required this.icon, required this.child});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 46,
+        child: Stack(alignment: Alignment.centerLeft, clipBehavior: Clip.none, children: [
+          Container(
+            margin: const EdgeInsets.only(left: 18),
+            height: 38,
+            constraints: const BoxConstraints(minWidth: 92),
+            padding: const EdgeInsets.fromLTRB(30, 0, 16, 0),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, kCream, kCreamLow]),
+              border: Border.all(color: const Color(0x55804010), width: 1.5),
+              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 4))],
+            ),
+            child: child,
+          ),
+          icon,
+        ]),
+      );
+}
+
+/// Small pill label (kept for older call sites).
+class Pill extends StatelessWidget {
+  final Widget child;
+  final Color? color;
+  final EdgeInsets padding;
+  const Pill({super.key, required this.child, this.color, this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 5)});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: padding,
+        decoration: BoxDecoration(color: color ?? const Color(0x33000000), borderRadius: BorderRadius.circular(40)),
+        child: DefaultTextStyle(style: display(13), child: child),
+      );
+}
+
+/// Navy level plate with a purple rim ("Level 12").
+class LevelPlate extends StatelessWidget {
+  final String text;
+  const LevelPlate(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(3.5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA27BFF), Color(0xFF5A2FE0)]),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 4))],
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 6, 22, 8),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), color: const Color(0xFF1A1760)),
+          child: GameText(text, size: 24),
+        ),
+      );
+}
+
+// ------------------------------------------------------------------ stage pieces
+/// Glowing 3D pedestal disc with slowly turning light rays behind it.
+class Pedestal extends StatefulWidget {
+  final double width;
+  final Color glow;
+  final bool rays;
+  const Pedestal({super.key, required this.width, this.glow = const Color(0xFFB08CFF), this.rays = true});
+  @override
+  State<Pedestal> createState() => _PedestalState();
+}
+
+class _PedestalState extends State<Pedestal> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 24))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) => CustomPaint(size: Size(widget.width, widget.width * 0.32), painter: _PedestalPainter(_c.value, widget.glow, widget.rays)),
+      );
+}
+
+class _PedestalPainter extends CustomPainter {
+  final double t;
+  final Color glow;
+  final bool rays;
+  _PedestalPainter(this.t, this.glow, this.rays);
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final top = Rect.fromCenter(center: Offset(w / 2, h * 0.38), width: w, height: h * 0.62);
+    final side = top.shift(Offset(0, h * 0.22));
+    c.drawOval(side.inflate(4).shift(const Offset(0, 10)), Paint()
+      ..color = const Color(0x88000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+    c.drawRect(Rect.fromLTRB(top.left, top.center.dy, top.right, side.center.dy), Paint()..color = const Color(0xFF3A1BB5));
+    c.drawOval(side, Paint()..color = const Color(0xFF3A1BB5));
+    c.drawOval(top, Paint()
+      ..shader = RadialGradient(center: const Alignment(0, -0.3), radius: 0.8, colors: [const Color(0xFF8B63FF), const Color(0xFF5B2EEA)]).createShader(top));
+    c.drawOval(top.deflate(1), Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = const Color(0x99D6C8FF));
+    c.drawOval(Rect.fromCenter(center: top.center.translate(0, -h * 0.02), width: w * 0.62, height: h * 0.30), Paint()
+      ..color = glow.withValues(alpha: 0.45)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PedestalPainter o) => o.t != t;
+}
+
+/// Soft rotating light rays (for reward moments and the title stage).
+class LightRays extends StatefulWidget {
+  final double size;
+  final Color color;
+  const LightRays({super.key, required this.size, this.color = const Color(0xFFB79BFF)});
+  @override
+  State<LightRays> createState() => _LightRaysState();
+}
+
+class _LightRaysState extends State<LightRays> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 30))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) => CustomPaint(size: Size.square(widget.size), painter: _RaysPainter(_c.value, widget.color)),
+        ),
+      );
+}
+
+class _RaysPainter extends CustomPainter {
+  final double t;
+  final Color color;
+  _RaysPainter(this.t, this.color);
+  @override
+  void paint(Canvas c, Size s) {
+    final ctr = s.center(Offset.zero);
+    final r = s.width / 2;
+    final shader = RadialGradient(colors: [color.withValues(alpha: 0.55), color.withValues(alpha: 0.0)]).createShader(Rect.fromCircle(center: ctr, radius: r));
+    final p = Paint()..shader = shader;
+    const n = 12;
+    for (var i = 0; i < n; i++) {
+      final a = (i / n + t) * math.pi * 2;
+      final path = Path()
+        ..moveTo(ctr.dx, ctr.dy)
+        ..lineTo(ctr.dx + r * math.cos(a - 0.09), ctr.dy + r * math.sin(a - 0.09))
+        ..lineTo(ctr.dx + r * math.cos(a + 0.09), ctr.dy + r * math.sin(a + 0.09))
+        ..close();
+      c.drawPath(path, p);
+    }
+    c.drawCircle(ctr, r * 0.45, Paint()..shader = RadialGradient(colors: [color.withValues(alpha: 0.5), color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: ctr, radius: r * 0.45)));
+  }
+
+  @override
+  bool shouldRepaint(covariant _RaysPainter o) => o.t != t;
+}
+
+/// Confetti + sparkle shower for wins.
+class Confetti extends StatefulWidget {
+  const Confetti({super.key});
+  @override
+  State<Confetti> createState() => _ConfettiState();
+}
+
+class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 5))..forward();
+  final _rnd = math.Random();
+  late final List<List<double>> _bits = List.generate(110, (i) => [
+        _rnd.nextDouble(), // x
+        -0.1 - _rnd.nextDouble() * 0.5, // y start
+        0.25 + _rnd.nextDouble() * 0.35, // fall speed
+        _rnd.nextDouble() * 6.28, // phase
+        4 + _rnd.nextDouble() * 6, // size
+        (_rnd.nextInt(5)).toDouble(), // colour
+        _rnd.nextDouble() < 0.18 ? 1 : 0, // sparkle star
+      ]);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: AnimatedBuilder(animation: _c, builder: (_, __) => CustomPaint(size: Size.infinite, painter: _ConfettiPainter(_c.value * 5, _bits))),
+      );
+}
+
+class _ConfettiPainter extends CustomPainter {
+  final double t;
+  final List<List<double>> bits;
+  _ConfettiPainter(this.t, this.bits);
+  static const _cols = [Color(0xFFFFB020), Color(0xFF4A5BFF), Color(0xFFFF5C8A), Color(0xFF2EE0A6), Color(0xFFFFFFFF)];
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint();
+    for (final b in bits) {
+      final y = (b[1] + b[2] * t) * s.height;
+      if (y > s.height + 20) continue;
+      final x = b[0] * s.width + math.sin(t * 2 + b[3]) * 18;
+      final fade = (1.0 - math.max(0.0, t - 3.6) / 1.4).clamp(0.0, 1.0).toDouble();
+      if (b[6] > 0.5) {
+        final tw = 0.5 + 0.5 * math.sin(t * 9 + b[3]);
+        p.color = Colors.white.withValues(alpha: fade * tw);
+        final k = b[4] * 0.9;
+        c.drawRect(Rect.fromCenter(center: Offset(x, y), width: k * 0.35, height: k * 2.2), p);
+        c.drawRect(Rect.fromCenter(center: Offset(x, y), width: k * 2.2, height: k * 0.35), p);
+        continue;
+      }
+      p.color = _cols[b[5].toInt()].withValues(alpha: fade);
+      c.save();
+      c.translate(x, y);
+      c.rotate(t * 3 + b[3]);
+      c.scale(1, 0.4 + 0.6 * math.cos(t * 5 + b[3]).abs());
+      c.drawRect(Rect.fromCenter(center: Offset.zero, width: b[4], height: b[4]), p);
+      c.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter o) => o.t != t;
 }
 
 // ------------------------------------------------------------------ navigation
@@ -294,42 +845,59 @@ Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
     );
 
 // ------------------------------------------------------------------ title
-/// "lumora" wordmark: clean lowercase type with a row of six liquid drops as the mark.
+/// "LUMORA" logotype: chunky outlined cream letters over a glossy purple badge
+/// with a gold "LIQUID SORT" ribbon.
 class LumoraLogo extends StatelessWidget {
   final double size;
   final Animation<double>? bob;
   const LumoraLogo({super.key, required this.size, this.bob});
 
-  static const _drops = [0xFFFF3B5C, 0xFFFFC233, 0xFF1FD69A, 0xFF2F7BFF, 0xFF9B5CFF, 0xFFFF6EC7];
-
   @override
   Widget build(BuildContext context) {
-    Widget drops(double t) => Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < _drops.length; i++)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: size * 0.045),
-              child: Transform.translate(
-                offset: Offset(0, math.sin(t * math.pi * 2 + i * 0.9) * size * 0.035),
-                child: Container(
-                  width: size * 0.12,
-                  height: size * 0.12,
-                  decoration: BoxDecoration(color: Color(_drops[i]), shape: BoxShape.circle),
+    Widget logo(double t) => Transform.translate(
+          offset: Offset(0, math.sin(t * math.pi * 2) * size * 0.04),
+          child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
+            // badge behind
+            Positioned(
+              top: size * 0.34,
+              child: Container(
+                width: size * 4.2,
+                height: size * 1.25,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(size),
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFB07CFF), Color(0xFF6A2FE8), Color(0xFF4A1BB8)]),
+                  border: Border.all(color: const Color(0xFF2A0F7A), width: 3),
+                  boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 18, offset: Offset(0, 10))],
+                ),
+                child: Align(
+                  alignment: const Alignment(0, -0.75),
+                  child: Container(
+                    width: size * 3.4,
+                    height: size * 0.18,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(size), color: const Color(0x40FFFFFF)),
+                  ),
                 ),
               ),
             ),
-        ]);
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Text('lumora', style: display(size, weight: FontWeight.w600, spacing: -size * 0.03).copyWith(shadows: _softShadow)),
-      SizedBox(height: size * 0.16),
-      bob == null ? drops(0) : AnimatedBuilder(animation: bob!, builder: (_, __) => drops(bob!.value)),
-    ]);
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              GameText('LUMORA', size: size * 1.05, gradient: const [Colors.white, Color(0xFFFFF1E2), Color(0xFFFFC9A8)], outline: const Color(0xFF1F2E9E), stroke: size * 0.10),
+              Transform.translate(
+                offset: Offset(0, -size * 0.06),
+                child: GameText('LIQUID SORT', size: size * 0.62, gradient: const [Color(0xFFFFF27A), Color(0xFFFFC21F), Color(0xFFFF9500)], outline: const Color(0xFF1F2E9E), stroke: size * 0.07),
+              ),
+            ]),
+          ]),
+        );
+    return bob == null ? logo(0) : AnimatedBuilder(animation: bob!, builder: (_, __) => logo(bob!.value));
   }
 }
 
 // ------------------------------------------------------------------ hero vials
 /// Three hero vials for the title screen, drawn with the real game shader.
 class HeroVials extends StatefulWidget {
-  const HeroVials({super.key});
+  /// Vertical position of the floor the vials stand on, as a fraction of the height.
+  final double floor;
+  const HeroVials({super.key, this.floor = 0.85});
   @override
   State<HeroVials> createState() => _HeroVialsState();
 }
@@ -352,13 +920,14 @@ class _HeroVialsState extends State<HeroVials> with SingleTickerProviderStateMix
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox.expand(child: CustomPaint(painter: _HeroPainter(_s, _t)));
+  Widget build(BuildContext context) => SizedBox.expand(child: CustomPaint(painter: _HeroPainter(_s, _t, widget.floor)));
 }
 
 class _HeroPainter extends CustomPainter {
   final List<ui.FragmentShader> s;
   final ValueNotifier<double> t;
-  _HeroPainter(this.s, this.t) : super(repaint: t);
+  final double floor;
+  _HeroPainter(this.s, this.t, this.floor) : super(repaint: t);
 
   static const _shapes = [0, 1, 3];
   static final Map<String, VialGeom> _geoms = {};
@@ -370,7 +939,8 @@ class _HeroPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final vw = math.min(size.width / 4.4, size.height / 3.6);
+    final fy = size.height * floor;
+    final vw = math.min(size.width / 4.6, fy / 3.7);
     final vh = vw * 3.3;
     final time = t.value;
     for (var i = 0; i < 3; i++) {
@@ -378,7 +948,7 @@ class _HeroPainter extends CustomPainter {
       final x = size.width / 2 + (i - 1) * vw * 1.3 - vw / 2;
       final bob = math.sin(time * 1.1 + i * 1.7) * 7;
       final lift = i == 1 ? -vh * 0.07 : 0.0;
-      final y = size.height / 2 - vh / 2 + bob + lift;
+      final y = fy - vh * 0.955 + bob + lift - 4;
       final tilt = (i - 1) * 0.10 + math.sin(time * 0.7 + i) * 0.03;
       final cols = _sets[i];
       final sealed = i == 1;
@@ -387,7 +957,7 @@ class _HeroPainter extends CustomPainter {
       final h4 = g.h4;
 
       // soft contact shadow on the "floor" (shrinks as the vial bobs up)
-      final floorY = size.height / 2 + vh * 0.47;
+      final floorY = fy;
       final k = 1.0 - (bob + lift).abs() / (vh * 0.2);
       final sr = Rect.fromCenter(center: Offset(x + vw / 2, floorY), width: vw * 1.05 * k, height: vw * 0.26 * k);
       canvas.drawOval(sr, Paint()

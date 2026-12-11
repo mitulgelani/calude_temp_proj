@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'core/audio.dart';
+import 'core/levels.dart';
+import 'core/progress.dart';
+import 'game/fx.dart';
+import 'game/lumora_game.dart';
+import 'ui/common.dart';
+import 'ui/home_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
+  await Future.wait([Shaders.load(), LevelBook.load(), Progress.instance.load()]);
+  GlowSprite.build();
+  runApp(const LumoraApp());
+  // build the procedural sound bank once the first frame is on screen
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future.delayed(const Duration(milliseconds: 400), Audio.init);
+  });
+}
+
+class LumoraApp extends StatelessWidget {
+  const LumoraApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Lumora',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: kInk,
+        colorScheme: const ColorScheme.dark(primary: kGold, secondary: kGold, surface: Color(0xFF15122A)),
+        splashFactory: NoSplash.splashFactory,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}

@@ -1,0 +1,98 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{position:absolute;left:0;top:0}</style></head>
+<body><canvas id="gl"></canvas><canvas id="c2"></canvas>
+<script type="module">
+import { geom, surfaces } from './geom.js';
+const P = new URLSearchParams(location.search);
+if (P.get('nobg')) { document.documentElement.style.background = 'transparent'; document.body.style.background = 'transparent'; }
+const W = +(P.get('w') || 400), H = +(P.get('h') || 860), DPR = +(P.get('dpr') || 2);
+const TIME = +(P.get('t') || 3.2);
+const gl = document.getElementById('gl').getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true });
+for (const id of ['gl', 'c2']) { const c = document.getElementById(id); c.width = W * DPR; c.height = H * DPR; c.style.width = W + 'px'; c.style.height = H + 'px'; }
+const ctx = document.getElementById('c2').getContext('2d'); ctx.scale(DPR, DPR);
+async function prog(url) {
+  let src = await (await fetch(url)).text();
+  src = src.replace('#version 460 core', '#version 300 es\nprecision highp float;\nuniform mat3 uInv; uniform float uCanvasH; uniform float uDpr;')
+           .replace('#include <flutter/runtime_effect.glsl>', '#define FlutterFragCoord() ((uInv*vec3(gl_FragCoord.x/uDpr, uCanvasH-gl_FragCoord.y/uDpr, 1.0)).xy)');
+  const vs = '#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(url + ': ' + gl.getShaderInfoLog(sh)); return sh; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, src)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p;
+}
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+function use(p, inv) { gl.useProgram(p); const l = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+  gl.uniformMatrix3fv(gl.getUniformLocation(p, 'uInv'), false, inv); gl.uniform1f(gl.getUniformLocation(p, 'uCanvasH'), H); gl.uniform1f(gl.getUniformLocation(p, 'uDpr'), DPR); }
+const U = (p, n, ...v) => { const l = gl.getUniformLocation(p, n); if (!l) return; [gl.uniform1f, gl.uniform2f, gl.uniform3f, gl.uniform4f][v.length - 1].call(gl, l, ...v); };
+const ID = [1,0,0, 0,1,0, 0,0,1];
+// inverse of translate(tx,ty)*rotate(a)*scale(sx,sy) (column-major)
+function invT(tx, ty, a = 0, sy = 1) { const c = Math.cos(a), s = Math.sin(a);
+  // local = S^-1 R^-T (p - T)
+  return [c, -s / sy, 0, s, c / sy, 0, -(c * tx + s * ty), -(-s * tx + c * ty) / sy, 1]; }
+
+const PAL = { a:[0.93,0.16,0.27], b:[0.20,0.42,1.0], c:[1.0,0.84,0.20], d:[0.10,0.80,0.45], e:[0.62,0.30,1.0], f:[1.0,0.52,0.10], g:[0.18,0.86,0.95], h:[1.0,0.38,0.70], i:[0.60,0.92,0.20], j:[0.92,0.92,0.98], k:[0.66,0.36,0.20], l:[0.50,0.56,0.68] };
+const CH = [[0.03,0.02,0.10],[0.10,0.05,0.22],[0.30,0.55,1.0],[0.65,0.30,1.0]];
+const [bg, vial] = await Promise.all([prog('/shaders/background.frag'), prog('/shaders/vial.frag')]);
+gl.viewport(0, 0, W * DPR, H * DPR); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+if (!P.get('nobg')) { use(bg, ID); U(bg,'uSize',W,H); U(bg,'uTime',TIME); U(bg,'uTop',...CH[0]); U(bg,'uBottom',...CH[1]); U(bg,'uAccent',...CH[2]); U(bg,'uAccent2',...CH[3]); U(bg,'uQuality',1); U(bg,'uPulse',0);
+gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+const NOFG = !!P.get('nofg');
+
+function runs(str) { const r = []; for (const ch of str) { const c = ch.toLowerCase(), hid = ch !== c; const last = r[r.length - 1]; if (last && last.c === c && !last.hid && !hid) last.n++; else r.push({ c, n: 1, hid }); } return r; }
+function drawVial(str, x, y, w, h, o = {}) {
+  const g = geom(w, h); const rs = runs(str); const cum = []; let acc = 0; for (const r of rs) { acc += r.n; cum.push(acc); }
+  while (cum.length < 4) cum.push(acc); const up = o.up || [0, -1]; const d = surfaces(g, cum.map((c, i) => c), up);
+  const cols = [], hid = []; for (let i = 0; i < 4; i++) { const r = rs[Math.min(i, rs.length - 1)]; cols.push(r ? PAL[r.c] : [0,0,0]); hid.push(r && r.hid && i < rs.length ? 1 : 0); }
+  if (!acc) d.fill(-1e5);
+  const passes = o.noReflect ? [0] : [1, 0];
+  for (const refl of passes) {
+    const inv = refl ? invT(x, y + 2 * h + 6, 0, -1) : invT(x + w / 2, y + h / 2, o.angle || 0);
+    // for rotation we pivot at centre: shift local by (w/2,h/2)
+    let M = inv; if (!refl) { M = inv.slice(); M[6] += w / 2; M[7] += h / 2; }
+    use(vial, M); U(vial,'uSize',w,h); U(vial,'uTime',TIME); U(vial,'uUp',...up); U(vial,'uD',...d);
+    U(vial,'uC0',...cols[0]); U(vial,'uC1',...cols[1]); U(vial,'uC2',...cols[2]); U(vial,'uC3',...cols[3]); U(vial,'uHid',...hid);
+    U(vial,'uSel',refl ? 0 : (o.sel||0)); U(vial,'uSeal',o.seal||0); U(vial,'uSlosh',o.slosh||0); U(vial,'uFizz',o.fizz||0); U(vial,'uAlpha',1); U(vial,'uReflect',refl); U(vial,'uSeed',x*0.013);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+}
+const scene = P.get('scene') || 'board';
+if (NOFG) {} else if (scene === 'icon') {
+  // radial stage light
+  const g2 = ctx.createRadialGradient(W/2, H*0.55, 0, W/2, H*0.55, W*0.6); g2.addColorStop(0,'rgba(150,110,255,0.0)'); g2.addColorStop(1,'rgba(0,0,0,0)');
+  const a = -0.38; const up = [-Math.sin(a), -Math.cos(a)];
+  drawVial('aecc', W*0.5 - W*0.14, H*0.5 - W*0.44, W*0.28, W*0.92, { angle: a, up, noReflect: true, seal: 0, fizz: 0.7 });
+} else if (scene === 'feature') {
+  const sets = ['abcd','eeee','gahb','cccc','dfgd'];
+  for (let i = 0; i < 5; i++) { const vw = 120, vh = 396; const x = W/2 - 2.5*vw*1.35 + i*vw*1.35 + 0.175*vw; const y = H/2 - vh/2 + (i%2 ? 18 : -10);
+    drawVial(sets[i], x, y, vw, vh, { seal: sets[i][0]===sets[i][3] && new Set(sets[i]).size===1 ? 1 : 0, fizz: i===2?1:0, noReflect: true }); }
+  if (P.get('title')) {
+    ctx.fillStyle = 'rgba(4,3,12,0.55)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.letterSpacing = '26px'; ctx.font = '200 118px "Helvetica Neue", Arial, sans-serif';
+    ctx.shadowColor = 'rgba(255,214,140,0.9)'; ctx.shadowBlur = 40; ctx.fillStyle = '#FFE3A3'; ctx.fillText('LUMORA', W/2 + 13, H/2 - 22);
+    ctx.shadowBlur = 0; const gr = ctx.createLinearGradient(W*0.25,0,W*0.75,0); gr.addColorStop(0,'#FFD58A'); gr.addColorStop(0.5,'#FFFFFF'); gr.addColorStop(1,'#FFD58A'); ctx.fillStyle = gr; ctx.fillText('LUMORA', W/2 + 13, H/2 - 22);
+    ctx.letterSpacing = '9px'; ctx.font = '600 22px "Helvetica Neue", Arial, sans-serif'; ctx.fillStyle = 'rgba(230,225,255,0.85)'; ctx.fillText('LIQUID  ·  LIGHT  ·  SORT', W/2 + 4, H/2 + 62);
+  }
+} else if (scene === 'closeup') {
+  drawVial('aBcd', 40, 120, 150, 560, {});
+  drawVial('bbbb', 210, 120, 150, 560, { seal: 1 });
+} else if (scene === 'tilt') {
+  const a = +(P.get('a') || 1.2); const up = [-Math.sin(a), -Math.cos(a)];
+  drawVial('abcc', 120, 200, 120, 440, { angle: a, up, noReflect: true });
+} else {
+  const lv = (P.get('v') || 'aBce|Edbc|cbaE|dDae|eaBd|bbbb|cc|').split('|');
+  const n = lv.length, rows = n > 5 ? 2 : 1, per = Math.ceil(n / rows);
+  const vw = Math.min(64, (W - 30) / per), vh = vw * 3.35;
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / per), c = i % per, cnt = Math.min(per, n - r * per);
+    const x = W / 2 - cnt * vw / 2 + c * vw, y = 170 + r * (vh + 70);
+    const o = {}; if (i === 2) { o.sel = 1; } const lift = i === 2 ? -22 : 0;
+    if (lv[i].length === 4 && new Set(lv[i]).size === 1) o.seal = 1;
+    if (i === 6) o.fizz = 1;
+    drawVial(lv[i], x, y + lift, vw, vh, o);
+  }
+  // shelves
+  for (let r = 0; r < rows; r++) { const y = 170 + r * (vh + 70) + vh + 2;
+    const gr = ctx.createLinearGradient(20, 0, W - 20, 0); gr.addColorStop(0, 'rgba(180,200,255,0)'); gr.addColorStop(0.5, 'rgba(200,220,255,0.55)'); gr.addColorStop(1, 'rgba(180,200,255,0)');
+    ctx.fillStyle = gr; ctx.fillRect(20, y, W - 40, 1.5); }
+}
+document.title = 'done';
+</script></body></html>

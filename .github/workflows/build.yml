@@ -1,0 +1,76 @@
+name: build
+
+on:
+  push:
+    branches: [lumora]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate platform folders + apply branding
+        run: |
+          flutter create --platforms=android,web --org com.mitulgelani --project-name lumora .
+          python3 tools/configure_platforms.py
+
+      - name: Analyze + test
+        continue-on-error: true
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+          node tools/verify.mjs
+
+      - name: Release signing (from repo secrets, if set)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/upload.jks
+            printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload.jks\n" "$KS_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
+            echo "Signing with the upload key."
+          else
+            echo "No signing secrets: building with debug keys (fine for testing, not for Play upload)."
+          fi
+
+      - name: Build web
+        run: flutter build web --release --no-web-resources-cdn
+
+      - name: Build Android (APK for testing, AAB for Play Store)
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }}
+          flutter build appbundle --release --build-number=${{ github.run_number }}
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/lumora-${{ github.run_number }}.apk
+          cp build/app/outputs/bundle/release/app-release.aab dist/lumora-${{ github.run_number }}.aab
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumora-android-${{ github.run_number }}
+          path: dist/
+
+      - name: GitHub release with the APK + AAB
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lumora-build-${{ github.run_number }}
+          name: Lumora build ${{ github.run_number }}
+          files: dist/*

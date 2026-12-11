@@ -1,0 +1,25 @@
+name: lumora
+description: "LUMORA — Liquid Light Sort. A premium liquid-sort puzzle built with Flutter + Flame. Every graphic and sound is generated in code."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flame: ^1.30.0
+  shared_preferences: ^2.2.0
+  audioplayers: ^6.1.0
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/levels.json
+  shaders:
+    - shaders/vial.frag
+    - shaders/background.frag

@@ -822,8 +822,8 @@ class LumoraGame extends FlameGame {
     final local = (cyc % 0.5) / 0.5;
     final press = local < 0.35 ? 0.0 : (local < 0.55 ? (local - 0.35) / 0.2 : 1.0 - (local - 0.55) / 0.45);
     final v = onB ? b : a;
-    final tip = v.pos + Offset(vw * 0.62, vh * 0.62 + 6 * press);
-    _drawHand(canvas, tip, vw * 0.95, 1 - 0.08 * press);
+    final handAt = v.pos + Offset(vw * 0.62, vh * 0.62 + 6 * press);
+    _drawHand(canvas, handAt, vw * 0.95, 1 - 0.08 * press);
   }
 
   static final Map<int, TextPainter> _hand = {};

@@ -7,6 +7,7 @@ import '../core/levels.dart';
 import '../core/palette.dart';
 import '../core/progress.dart';
 import 'common.dart';
+import 'collection_screen.dart';
 import 'game_screen.dart';
 import 'levels_screen.dart';
 import 'settings_sheet.dart';
@@ -39,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _levels() => Navigator.of(context).push(fadeRoute(const LevelsScreen())).then((_) => setState(() {}));
   void _settings() => showSettings(context).then((_) => setState(() {}));
+  void _bottles() => Navigator.of(context).push(fadeRoute(const CollectionScreen())).then((_) => setState(() {}));
 
   Widget _stagger(double from, Widget child) {
     final a = CurvedAnimation(parent: _intro, curve: Interval(from, math.min(1.0, from + 0.5), curve: Curves.easeOutBack));
@@ -93,12 +95,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   Positioned(top: c.maxHeight * 0.02, child: LightRays(size: math.min(c.maxWidth * 1.1, c.maxHeight * 1.05), color: ch.accent2Color)),
                   Positioned(bottom: 0, child: Pedestal(width: pw, glow: ch.accentColor)),
                   Positioned.fill(child: HeroVials(floor: floor)),
+                  Positioned(left: 0, right: 0, top: c.maxHeight * 0.12, bottom: ph * 0.4, child: const Twinkles(count: 9, maxSize: 13)),
                 ]);
               }),
             ),
           ),
           const SizedBox(height: 14),
-          _stagger(0.3, GameText('WORLD $world  ·  ${ch.name.toUpperCase()}', size: 16, outline: const Color(0xFF120A40))),
+          _stagger(0.3, Ribbon('World $world  ·  ${ch.name}', size: 17)),
           const SizedBox(height: 12),
           _stagger(
             0.35,
@@ -112,6 +115,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   radius: 32,
                   lip: 7,
                   padding: const EdgeInsets.symmetric(vertical: 14),
+                  shine: true,
                   onTap: _play,
                   child: Center(child: GameText('Level $_next', size: 38, outline: candyOutline(Candy.green))),
                 ),
@@ -121,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           const SizedBox(height: 10),
           Text('Built by Mitul Gelani', style: label(12, color: kTextFaint)),
           const SizedBox(height: 10),
-          _Dock(onLevels: _levels, onSettings: _settings, bottom: mq.padding.bottom),
+          _Dock(onLevels: _levels, onBottles: _bottles, bottom: mq.padding.bottom),
         ]),
       ),
     );
@@ -129,68 +133,64 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 }
 
 class _Dock extends StatelessWidget {
-  final VoidCallback onLevels, onSettings;
+  final VoidCallback onLevels, onBottles;
   final double bottom;
-  const _Dock({required this.onLevels, required this.onSettings, required this.bottom});
+  const _Dock({required this.onLevels, required this.onBottles, required this.bottom});
 
-  Widget _item(IconData icon, String text, VoidCallback onTap) => Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            Audio.click();
-            onTap();
-          },
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 34, color: Colors.white, shadows: const [Shadow(color: Color(0xFF1B0F52), offset: Offset(0, 3))]),
-            const SizedBox(height: 2),
-            GameText(text, size: 15),
-          ]),
-        ),
+  Widget _item(IconData icon, String text, Candy candy, VoidCallback onTap) => Expanded(
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          IconTile(icon: icon, size: 50, candy: candy, rim: false, onTap: onTap),
+          const SizedBox(height: 3),
+          GameText(text, size: 14),
+        ]),
       );
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 84 + bottom,
+      height: 96 + bottom,
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
-          top: 10,
+          top: 14,
           child: Container(
             decoration: const BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF6E40F2), Color(0xFF4A22CC)]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7448F5), Color(0xFF4A22CC), Color(0xFF3A1AA8)]),
               border: Border(top: BorderSide(color: kGoldMid, width: 4)),
               boxShadow: [BoxShadow(color: Color(0x88000000), blurRadius: 16, offset: Offset(0, -4))],
             ),
-            padding: EdgeInsets.only(bottom: bottom),
+            padding: EdgeInsets.only(bottom: bottom, top: 4),
             child: Row(children: [
-              _item(Icons.grid_view_rounded, 'Levels', onLevels),
+              _item(Icons.grid_view_rounded, 'Levels', Candy.blue, onLevels),
               const Expanded(child: SizedBox()),
-              _item(Icons.tune_rounded, 'Settings', onSettings),
+              _item(Icons.local_drink_rounded, 'Bottles', Candy.orange, onBottles),
             ]),
           ),
         ),
         // raised active "Home" tab
         Positioned(
-          top: -8,
+          top: -10,
           left: 0,
           right: 0,
           child: Center(
             child: Container(
-              width: 118,
-              height: 84,
+              width: 124,
+              height: 96,
               padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
               decoration: const BoxDecoration(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kGoldHi, kGoldMid]),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kGoldHi, kGoldMid, kGoldLow]),
+                boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, -2))],
               ),
               child: Container(
                 decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF9A72FF), Color(0xFF6A3BEF)]),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA27CFF), Color(0xFF6A3BEF), Color(0xFF5226DE)]),
+                  border: Border(top: BorderSide(color: Color(0x88FFFFFF), width: 1.5)),
                 ),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(Icons.home_rounded, size: 40, color: Colors.white, shadows: [Shadow(color: Color(0xFF1B0F52), offset: Offset(0, 3))]),
-                  GameText('Home', size: 17),
+                  Shine(period: 5, child: _HomeGlyph()),
+                  const SizedBox(height: 2),
+                  const GameText('Home', size: 18),
                 ]),
               ),
             ),
@@ -199,4 +199,13 @@ class _Dock extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Little castle-like "home" glyph built from the bottle motif.
+class _HomeGlyph extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => const Stack(alignment: Alignment.center, children: [
+        Icon(Icons.home_rounded, size: 46, color: Color(0xFF1B0F52)),
+        Padding(padding: EdgeInsets.only(bottom: 3), child: Icon(Icons.home_rounded, size: 42, color: Colors.white)),
+      ]);
 }

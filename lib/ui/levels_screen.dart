@@ -147,6 +147,7 @@ class _LevelTile extends StatelessWidget {
       );
     } else {
       tile = CandyButton(
+        shine: current,
         onTap: () => onTap(n),
         candy: current ? Candy.green : (hard ? Candy.red : Candy.purple),
         rim: current,

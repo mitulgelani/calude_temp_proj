@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/audio.dart';
+import 'core/haptics.dart';
 import 'core/levels.dart';
 import 'core/progress.dart';
 import 'game/fx.dart';
@@ -18,7 +19,7 @@ Future<void> main() async {
     systemNavigationBarColor: Colors.transparent,
     systemNavigationBarIconBrightness: Brightness.light,
   ));
-  await Future.wait([Shaders.load(), LevelBook.load(), Progress.instance.load()]);
+  await Future.wait([Shaders.load(), LevelBook.load(), Progress.instance.load(), Haptics.init()]);
   GlowSprite.build();
   runApp(const LumoraApp());
   // build the procedural sound bank once the first frame is on screen

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/material.dart';
 
+import '../core/audio.dart';
 import '../core/levels.dart';
 import '../core/palette.dart';
 import '../core/progress.dart';
@@ -29,6 +30,7 @@ class _GameScreenState extends State<GameScreen> {
   bool showWin = false;
   bool stuck = false;
   int winStars = 0, winMoves = 0, winReward = 0;
+  int? _heldLumens;
   String? toast;
   Timer? _toastTimer;
   String? tip;
@@ -84,6 +86,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _onWin(int stars, int moves) {
+    _heldLumens = Progress.instance.lumens;
     final reward = Progress.instance.completeLevel(level.number, stars, hard: level.hard, maxLevel: LevelBook.count);
     if (level.number == 1) Progress.instance.setFlag('tut', true);
     setState(() {
@@ -195,11 +198,11 @@ class _GameScreenState extends State<GameScreen> {
               Row(children: [
                 IconTile(icon: Icons.arrow_back_rounded, size: 52, onTap: () => Navigator.of(context).pop()),
                 const Spacer(),
-                const LumensChip(),
+                LumensChip(value: _heldLumens),
               ]),
               const SizedBox(height: 4),
               Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                LevelPlate('Level ${level.number}'),
+                Shine(period: 6, child: LevelPlate('Level ${level.number}')),
                 if (level.hard)
                   Positioned(
                     right: -34,
@@ -300,6 +303,7 @@ class _GameScreenState extends State<GameScreen> {
         if (showWin)
           Positioned.fill(
             child: _WinPanel(
+              fromLumens: _heldLumens ?? Progress.instance.lumens,
               level: level.number,
               stars: winStars,
               moves: winMoves,
@@ -369,10 +373,11 @@ class _Banner extends StatelessWidget {
 }
 
 class _WinPanel extends StatefulWidget {
-  final int level, stars, moves, reward;
+  final int level, stars, moves, reward, fromLumens;
   final bool hard, last;
   final VoidCallback onNext, onReplay, onHome;
   const _WinPanel({
+    required this.fromLumens,
     required this.level,
     required this.stars,
     required this.moves,
@@ -387,12 +392,50 @@ class _WinPanel extends StatefulWidget {
   State<_WinPanel> createState() => _WinPanelState();
 }
 
-class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixin {
+class _WinPanelState extends State<_WinPanel> with TickerProviderStateMixin {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..forward();
+  late final AnimationController _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  final _pileKey = GlobalKey();
+  final _chipKey = GlobalKey();
+  Offset? _from, _to;
+  static const _n = 8;
+  int _landed = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _fly.addListener(_tickFly);
+    Future.delayed(const Duration(milliseconds: 1250), () {
+      if (!mounted) return;
+      final pb = _pileKey.currentContext?.findRenderObject() as RenderBox?;
+      final cb = _chipKey.currentContext?.findRenderObject() as RenderBox?;
+      final me = context.findRenderObject() as RenderBox?;
+      if (pb == null || cb == null || me == null) return;
+      _from = me.globalToLocal(pb.localToGlobal(pb.size.center(Offset.zero)));
+      _to = me.globalToLocal(cb.localToGlobal(const Offset(20, 23)));
+      _fly.forward();
+    });
+  }
+
+  double _gemT(int i) => ((_fly.value - i * 0.06) / 0.52).clamp(0.0, 1.0).toDouble();
+
+  void _tickFly() {
+    var landed = 0;
+    for (var i = 0; i < _n; i++) {
+      if (_gemT(i) >= 1) landed++;
+    }
+    if (landed != _landed) {
+      for (var k = _landed; k < landed; k++) {
+        Audio.coin();
+      }
+      setState(() => _landed = landed);
+    }
+  }
 
   @override
   void dispose() {
     _a.dispose();
+    _fly.dispose();
     super.dispose();
   }
 
@@ -404,10 +447,19 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
     final fade = _iv(0.0, 0.25, Curves.easeOut);
     final w = MediaQuery.of(context).size.width;
     return AnimatedBuilder(
-      animation: _a,
+      animation: Listenable.merge([_a, _fly]),
       builder: (_, __) => Stack(children: [
         Positioned.fill(child: Container(color: Color.fromRGBO(4, 3, 18, 0.72 * fade.value))),
         if (_a.value > 0.15) const Positioned.fill(child: Confetti()),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 10,
+          right: 12,
+          child: AnimatedScale(
+            scale: _landed > 0 && _landed < _n ? 1.08 : 1.0,
+            duration: const Duration(milliseconds: 90),
+            child: KeyedSubtree(key: _chipKey, child: LumensChip(value: widget.fromLumens + (widget.reward * _landed / _n).round())),
+          ),
+        ),
         Center(
           child: Transform.scale(
             scale: 0.6 + 0.4 * _iv(0.0, 0.4).value,
@@ -424,9 +476,11 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Transform.scale(
                           scale: _iv(0.2, 0.5).value.clamp(0.0, 1.3).toDouble(),
-                          child: GameText(title, size: 52, gradient: const [Color(0xFFFFF27A), Color(0xFFFFC21F), Color(0xFFFF8A00)], outline: const Color(0xFF6B2A05), outerStroke: Colors.white),
+                          child: Shine(period: 2.6, child: GameText(title, size: 52, gradient: const [Color(0xFFFFF27A), Color(0xFFFFC21F), Color(0xFFFF8A00)], outline: const Color(0xFF6B2A05), outerStroke: Colors.white)),
                         ),
                         const SizedBox(height: 10),
+                        Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                        const Positioned(left: -20, right: -20, top: -14, bottom: -10, child: Twinkles(count: 6, maxSize: 12, color: Color(0xFFFFF3B0))),
                         Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                           for (var i = 0; i < 3; i++)
                             Padding(
@@ -436,6 +490,7 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
                                 child: _BigStar(size: i == 1 ? 70 : 56, on: i < widget.stars),
                               ),
                             ),
+                        ]),
                         ]),
                         const SizedBox(height: 6),
                         Text(widget.last ? 'Every vial in every world, sorted.' : '${widget.moves} moves${widget.hard ? '  ·  Hard level' : ''}', style: display(17, color: const Color(0xFFE3DAFF))),
@@ -452,7 +507,7 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
                                 opacity: _iv(0.55, 0.8, Curves.easeOut).value,
                                 child: Transform.translate(
                                   offset: Offset(0, 20 * (1 - _iv(0.55, 0.85).value)),
-                                  child: const _GemPile(),
+                                  child: Opacity(opacity: _fly.value > 0 ? 0.35 : 1, child: _GemPile(key: _pileKey)),
                                 ),
                               ),
                             ),
@@ -472,6 +527,7 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
                             radius: 30,
                             lip: 7,
                             padding: const EdgeInsets.symmetric(vertical: 12),
+                            shine: true,
                             child: Center(child: GameText(widget.last ? 'Home' : 'Continue', size: 34, outline: candyOutline(Candy.green))),
                           ),
                         ),
@@ -501,13 +557,28 @@ class _WinPanelState extends State<_WinPanel> with SingleTickerProviderStateMixi
             ),
           ),
         ),
+        if (_from != null && _to != null && _fly.value > 0)
+          for (var i = 0; i < _n; i++)
+            if (_gemT(i) > 0 && _gemT(i) < 1)
+              Builder(builder: (_) {
+                final t = Curves.easeInCubic.transform(_gemT(i));
+                final spread = Offset(math.cos(i * 2.4) * 40, math.sin(i * 2.4) * 24);
+                final start = _from! + spread * (1 - _gemT(i));
+                final ctrl = Offset((start.dx + _to!.dx) / 2 - 60, math.min(start.dy, _to!.dy) - 80);
+                final p = Offset(
+                  (1 - t) * (1 - t) * start.dx + 2 * (1 - t) * t * ctrl.dx + t * t * _to!.dx,
+                  (1 - t) * (1 - t) * start.dy + 2 * (1 - t) * t * ctrl.dy + t * t * _to!.dy,
+                );
+                final sz = 34.0 - 12 * t;
+                return Positioned(left: p.dx - sz / 2, top: p.dy - sz / 2, child: IgnorePointer(child: GemIcon(size: sz)));
+              }),
       ]),
     );
   }
 }
 
 class _GemPile extends StatelessWidget {
-  const _GemPile();
+  const _GemPile({super.key});
   @override
   Widget build(BuildContext context) => const SizedBox(
         width: 120,

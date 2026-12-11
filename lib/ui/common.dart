@@ -196,7 +196,9 @@ class CandyButton extends StatefulWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
     this.rim = true,
     this.lip = 6,
+    this.shine = false,
   });
+  final bool shine;
   @override
   State<CandyButton> createState() => _CandyButtonState();
 }
@@ -214,6 +216,7 @@ class _CandyButtonState extends State<CandyButton> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(r - rimW),
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [pal.top, pal.bottom], stops: const [0.0, 0.85]),
+        border: const Border(top: BorderSide(color: Color(0x66FFFFFF), width: 1.5), bottom: BorderSide(color: Color(0x33000000), width: 2)),
       ),
       child: Stack(children: [
         // inner gloss band across the upper half
@@ -238,7 +241,7 @@ class _CandyButtonState extends State<CandyButton> {
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(r - rimW), color: pal.lip),
       padding: EdgeInsets.only(bottom: widget.lip - press),
       margin: EdgeInsets.only(top: press),
-      child: body,
+      child: widget.shine ? Shine(radius: r - rimW, child: body) : body,
     );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -575,7 +578,9 @@ class _GemPainter extends CustomPainter {
 
 /// Cream currency chip with the gem overlapping its left end.
 class LumensChip extends StatelessWidget {
-  const LumensChip({super.key});
+  /// Shown instead of the live balance (used while reward gems are flying in).
+  final int? value;
+  const LumensChip({super.key, this.value});
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -583,7 +588,7 @@ class LumensChip extends StatelessWidget {
       builder: (_, __) => CreamChip(
         icon: const GemIcon(size: 40),
         child: TweenAnimationBuilder<double>(
-          tween: Tween(end: Progress.instance.lumens.toDouble()),
+          tween: Tween(end: (value ?? Progress.instance.lumens).toDouble()),
           duration: const Duration(milliseconds: 700),
           curve: Curves.easeOutCubic,
           builder: (_, v, __) => Text('${v.round()}', style: display(22, color: kBrown)),
@@ -866,7 +871,7 @@ class LumoraLogo extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(size),
                   gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFB07CFF), Color(0xFF6A2FE8), Color(0xFF4A1BB8)]),
-                  border: Border.all(color: const Color(0xFF2A0F7A), width: 3),
+                  border: Border.all(color: kGoldMid, width: 3.5),
                   boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 18, offset: Offset(0, 10))],
                 ),
                 child: Align(
@@ -879,6 +884,7 @@ class LumoraLogo extends StatelessWidget {
                 ),
               ),
             ),
+            Positioned(top: -size * 0.3, left: -size * 0.6, right: -size * 0.6, bottom: -size * 0.2, child: const Twinkles(count: 7)),
             Column(mainAxisSize: MainAxisSize.min, children: [
               GameText('LUMORA', size: size * 1.05, gradient: const [Colors.white, Color(0xFFFFF1E2), Color(0xFFFFC9A8)], outline: const Color(0xFF1F2E9E), stroke: size * 0.10),
               Transform.translate(
@@ -888,8 +894,278 @@ class LumoraLogo extends StatelessWidget {
             ]),
           ]),
         );
-    return bob == null ? logo(0) : AnimatedBuilder(animation: bob!, builder: (_, __) => logo(bob!.value));
+    return Shine(period: 4.5, child: bob == null ? logo(0) : AnimatedBuilder(animation: bob!, builder: (_, __) => logo(bob!.value)));
   }
+}
+
+// ------------------------------------------------------------------ polish
+/// A diagonal light sweep that glides across its child every [period] seconds,
+/// only where the child is painted.
+class Shine extends StatefulWidget {
+  final Widget child;
+  final double period;
+  final double radius;
+  final double delay;
+  const Shine({super.key, required this.child, this.period = 3.2, this.radius = 0, this.delay = 0});
+  @override
+  State<Shine> createState() => _ShineState();
+}
+
+class _ShineState extends State<Shine> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: (widget.period * 1000).round()))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Progress.instance.highQuality) return widget.child;
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) {
+        final k = ((_c.value + widget.delay) % 1.0) / 0.28; // sweep lasts 28% of the period
+        if (k > 1) return child!;
+        final x = -1.6 + 3.2 * Curves.easeInOut.transform(k);
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment(x - 0.5, -1),
+            end: Alignment(x + 0.5, 1),
+            colors: const [Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x8CFFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
+            stops: const [0.0, 0.40, 0.5, 0.60, 1.0],
+          ).createShader(r),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// Four-point sparkles that pop in and out around an element.
+class Twinkles extends StatefulWidget {
+  final int count;
+  final Color color;
+  final double maxSize;
+  const Twinkles({super.key, this.count = 6, this.color = Colors.white, this.maxSize = 14});
+  @override
+  State<Twinkles> createState() => _TwinklesState();
+}
+
+class _TwinklesState extends State<Twinkles> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  late final List<List<double>> _pts;
+  @override
+  void initState() {
+    super.initState();
+    final r = math.Random(widget.count * 7 + widget.maxSize.round());
+    _pts = List.generate(widget.count, (_) => [r.nextDouble(), r.nextDouble(), r.nextDouble(), 0.5 + r.nextDouble() * 0.5]);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) => CustomPaint(size: Size.infinite, painter: _TwinklePainter(_c.value, _pts, widget.color, widget.maxSize)),
+        ),
+      );
+}
+
+void drawSparkle(Canvas c, Offset p, double r, Color col) {
+  final path = Path()
+    ..moveTo(p.dx, p.dy - r)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx + r * 0.32, p.dy)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + r)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx - r * 0.32, p.dy)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - r)
+    ..moveTo(p.dx - r, p.dy)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - r * 0.32)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx + r, p.dy)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + r * 0.32)
+    ..quadraticBezierTo(p.dx, p.dy, p.dx - r, p.dy);
+  c.drawCircle(p, r * 0.9, Paint()
+    ..color = col.withValues(alpha: col.a * 0.35)
+    ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.5));
+  c.drawPath(path, Paint()..color = col);
+}
+
+class _TwinklePainter extends CustomPainter {
+  final double t;
+  final List<List<double>> pts;
+  final Color color;
+  final double maxSize;
+  _TwinklePainter(this.t, this.pts, this.color, this.maxSize);
+  @override
+  void paint(Canvas c, Size s) {
+    for (final p in pts) {
+      final ph = (t * p[3] * 2 + p[2]) % 1.0;
+      final k = math.sin(ph * math.pi);
+      if (k < 0.05) continue;
+      final r = maxSize * k * k * p[3];
+      drawSparkle(c, Offset(p[0] * s.width, p[1] * s.height), r, color.withValues(alpha: k));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TwinklePainter o) => o.t != t;
+}
+
+/// 3D ribbon banner with folded tails.
+class Ribbon extends StatelessWidget {
+  final String text;
+  final double size;
+  final Color color;
+  final Color deep;
+  const Ribbon(this.text, {super.key, this.size = 18, this.color = const Color(0xFFFF4D7A), this.deep = const Color(0xFFA0123E)});
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _RibbonPainter(color, deep),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(size * 1.7, size * 0.35, size * 1.7, size * 0.55),
+          child: GameText(text, size: size, outline: Color.lerp(deep, Colors.black, 0.35)!),
+        ),
+      );
+}
+
+class _RibbonPainter extends CustomPainter {
+  final Color color, deep;
+  _RibbonPainter(this.color, this.deep);
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final tail = h * 0.9;
+    final drop = h * 0.28;
+    // tails (behind)
+    for (final dir in [-1.0, 1.0]) {
+      final x0 = dir < 0 ? tail * 0.55 : w - tail * 0.55;
+      final xe = dir < 0 ? -tail * 0.25 : w + tail * 0.25;
+      final path = Path()
+        ..moveTo(x0, drop)
+        ..lineTo(xe, drop)
+        ..lineTo(xe + dir * -tail * 0.35, drop + h * 0.5)
+        ..lineTo(xe, h + drop)
+        ..lineTo(x0, h + drop)
+        ..close();
+      c.drawPath(path.shift(const Offset(0, 3)), Paint()..color = const Color(0x55000000));
+      c.drawPath(path, Paint()..color = Color.lerp(color, deep, 0.55)!);
+      // fold shadow
+      final fold = Path()
+        ..moveTo(x0, h)
+        ..lineTo(x0 + dir * -tail * 0.0, h + drop)
+        ..lineTo(x0 + dir * tail * 0.45, h)
+        ..close();
+      c.drawPath(fold, Paint()..color = Color.lerp(deep, Colors.black, 0.35)!);
+    }
+    // main band with a gentle arch
+    final band = Path()
+      ..moveTo(tail * 0.3, 0)
+      ..quadraticBezierTo(w / 2, -h * 0.12, w - tail * 0.3, 0)
+      ..lineTo(w - tail * 0.3, h)
+      ..quadraticBezierTo(w / 2, h - h * 0.12, tail * 0.3, h)
+      ..close();
+    c.drawPath(band.shift(const Offset(0, 4)), Paint()..color = const Color(0x66000000));
+    c.drawPath(band, Paint()
+      ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.25)!, color, deep]).createShader(Offset.zero & s));
+    c.drawPath(band, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Color.lerp(deep, Colors.black, 0.3)!);
+    // stitched highlight line
+    final stitch = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0x66FFFFFF);
+    final sp = Path()
+      ..moveTo(tail * 0.45, h * 0.16)
+      ..quadraticBezierTo(w / 2, h * 0.16 - h * 0.12, w - tail * 0.45, h * 0.16);
+    for (final m in sp.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        c.drawPath(m.extractPath(d, d + 5), stitch);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// One decorative vial drawn with the real game shader (collection screen, menus).
+class VialPreview extends StatefulWidget {
+  final VialShape shape;
+  final List<int> colors; // 4 liquid indices, bottom to top
+  final bool sealed;
+  final bool locked;
+  const VialPreview({super.key, required this.shape, required this.colors, this.sealed = false, this.locked = false});
+  @override
+  State<VialPreview> createState() => _VialPreviewState();
+}
+
+class _VialPreviewState extends State<VialPreview> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  final ValueNotifier<double> _t = ValueNotifier(0);
+  late final ui.FragmentShader _s = Shaders.vial.fragmentShader();
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((d) => _t.value = d.inMicroseconds / 1e6)..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _PreviewPainter(_s, _t, widget));
+}
+
+class _PreviewPainter extends CustomPainter {
+  final ui.FragmentShader s;
+  final ValueNotifier<double> t;
+  final VialPreview w;
+  _PreviewPainter(this.s, this.t, this.w) : super(repaint: t);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final vh = size.height;
+    final vw = math.min(size.width, vh / 3.3);
+    final g = VialGeom(vw, vh, w.shape);
+    final h4 = g.h4;
+    final vals = <double>[vw, vh, t.value, 0, -1];
+    if (w.locked) {
+      vals.addAll([-1e5, -1e5, -1e5, -1e5]);
+    } else {
+      vals.addAll([h4 * 0.25, h4 * 0.5, h4 * 0.75, h4]);
+    }
+    for (var k = 0; k < 4; k++) {
+      final l = kLiquids[w.colors[k]];
+      vals.addAll([l.r, l.g, l.b]);
+    }
+    vals.addAll([0, 0, 0, 0, 0, w.sealed && !w.locked ? 1.0 : 0.0, 0, 0, w.locked ? 0.55 : 1.0, 0, 0.37]);
+    vals.addAll(g.uniforms);
+    for (var k = 0; k < vals.length; k++) {
+      s.setFloat(k, vals[k].toDouble());
+    }
+    canvas.save();
+    canvas.translate((size.width - vw) / 2, 0);
+    canvas.drawOval(Rect.fromCenter(center: Offset(vw / 2, vh * 0.96), width: vw * 0.95, height: vw * 0.22), Paint()
+      ..color = const Color(0x66000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    canvas.drawRect(Rect.fromLTWH(0, 0, vw, vh), Paint()..shader = s);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // ------------------------------------------------------------------ hero vials

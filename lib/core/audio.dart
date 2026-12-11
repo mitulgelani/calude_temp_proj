@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
+import 'haptics.dart';
 import 'progress.dart';
 import 'synth.dart';
 
@@ -99,35 +99,41 @@ class Audio {
 
   static void select(int color) {
     _play('tink${color % 12}', volume: 0.7);
-    _haptic(HapticFeedback.selectionClick);
+    Haptics.select();
   }
 
   static void pour() {
     _play('pour${DateTime.now().millisecond % 3}', volume: 0.8);
-    _haptic(HapticFeedback.lightImpact);
+    Haptics.pour();
   }
 
   static void seal(int color) {
     _play('chime${color % 12}', volume: 0.9);
-    _haptic(HapticFeedback.mediumImpact);
+    Haptics.seal();
   }
 
   static void invalid() {
     _play('thunk', volume: 0.8);
-    _haptic(HapticFeedback.lightImpact);
+    Haptics.invalid();
   }
 
-  static void reveal() => _play('reveal', volume: 0.7);
-  static void click() => _play('click', volume: 0.6);
+  static void reveal() {
+    _play('reveal', volume: 0.7);
+    Haptics.reveal();
+  }
+
+  static void click() {
+    _play('click', volume: 0.6);
+    Haptics.tap();
+  }
+
+  static void coin() {
+    _play('tink${DateTime.now().millisecond % 12}', volume: 0.45);
+    Haptics.coin();
+  }
 
   static void win() {
     _play('fanfare', volume: 0.9);
-    _haptic(HapticFeedback.heavyImpact);
-  }
-
-  static void _haptic(Future<void> Function() f) {
-    if (Progress.instance.haptics) {
-      f().catchError((_) {});
-    }
+    Haptics.win();
   }
 }

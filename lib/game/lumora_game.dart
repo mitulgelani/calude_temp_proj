@@ -180,7 +180,7 @@ class LumoraGame extends FlameGame {
       final byW = availW / per;
       const rowGap = 0.26; // extra space per row for shadow + lift, in vial heights
       final byH = availH / (rows * (3.3 * (1 + rowGap)));
-      final cand = math.min(math.min(byW, byH), 82.0);
+      final cand = math.min(math.min(byW, byH), 98.0);
       if (cand > best + 0.5) {
         best = cand;
         bestRows = rows;
@@ -815,5 +815,36 @@ class LumoraGame extends FlameGame {
       ..moveTo(tip.dx, tip.dy)
       ..lineTo(tip.dx - 12 * math.cos(ang + 0.5), tip.dy - 12 * math.sin(ang + 0.5));
     canvas.drawPath(head, ap);
+
+    // tutorial hand: taps the source, then the target
+    final cyc = (hintT % 1.8) / 1.8;
+    final onB = cyc >= 0.5;
+    final local = (cyc % 0.5) / 0.5;
+    final press = local < 0.35 ? 0.0 : (local < 0.55 ? (local - 0.35) / 0.2 : 1.0 - (local - 0.55) / 0.45);
+    final v = onB ? b : a;
+    final tip = v.pos + Offset(vw * 0.62, vh * 0.62 + 6 * press);
+    _drawHand(canvas, tip, vw * 0.95, 1 - 0.08 * press);
+  }
+
+  static final Map<int, TextPainter> _hand = {};
+  void _drawHand(Canvas canvas, Offset tip, double size, double scale) {
+    TextPainter tp(Color c, double sz) => TextPainter(
+          text: TextSpan(
+            text: String.fromCharCode(Icons.touch_app_rounded.codePoint),
+            style: TextStyle(fontFamily: Icons.touch_app_rounded.fontFamily, package: Icons.touch_app_rounded.fontPackage, fontSize: sz, color: c),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+    final key = size.round();
+    final dark = _hand[key * 2] ??= tp(const Color(0xFF1B0F52), size * 1.08);
+    final light = _hand[key * 2 + 1] ??= tp(Colors.white, size);
+    canvas.save();
+    // the icon's finger tip sits near its top-centre-left; anchor that point at [tip]
+    canvas.translate(tip.dx - size * 0.38, tip.dy - size * 0.06);
+    canvas.scale(scale);
+    canvas.drawCircle(Offset(size * 0.38, size * 0.08), size * 0.16 * (1.6 - scale * 0.6), Paint()..color = const Color(0x55FFFFFF));
+    dark.paint(canvas, Offset(-size * 0.04, -size * 0.02 + 3));
+    light.paint(canvas, Offset.zero);
+    canvas.restore();
   }
 }

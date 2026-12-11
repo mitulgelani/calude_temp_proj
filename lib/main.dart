@@ -6,7 +6,6 @@ import 'core/levels.dart';
 import 'core/progress.dart';
 import 'game/fx.dart';
 import 'game/lumora_game.dart';
-import 'ui/common.dart';
 import 'ui/home_screen.dart';
 
 Future<void> main() async {
